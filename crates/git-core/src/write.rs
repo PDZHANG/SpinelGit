@@ -23,9 +23,9 @@ pub struct CommitOutcome {
     pub confirmed: bool,
 }
 
-struct FileLock(PathBuf, bool);
+pub(crate) struct FileLock(PathBuf, bool);
 impl FileLock {
-    fn acquire(path: PathBuf) -> Result<Self, String> {
+    pub(crate) fn acquire(path: PathBuf) -> Result<Self, String> {
         let mut file = OpenOptions::new().write(true).create_new(true).open(&path)
             .map_err(|error| format!("Repository is busy or cannot be locked ({}): {error}. Wait for the other Git operation.", path.display()))?;
         let guard = Self(path, true);
@@ -54,7 +54,7 @@ impl Drop for Transaction {
 }
 
 impl Repository {
-    fn git_path(&self, name: &str) -> Result<PathBuf, String> {
+    pub(crate) fn git_path(&self, name: &str) -> Result<PathBuf, String> {
         Ok(PathBuf::from(
             git(
                 &self.root,
@@ -79,7 +79,7 @@ impl Repository {
         ] {
             if self.git_path(path)?.exists() {
                 return Ok(Some(format!(
-                    "A Git {label} is in progress. Finish or abort it before committing."
+                    "A Git {label} is in progress. Finish or abort it before changing branches or committing."
                 )));
             }
         }

@@ -4,7 +4,22 @@ export const demoRepository: RepositorySnapshot = {
   root: '~/Projects/spinel-git',
   name: 'spinel-git',
   branch: 'feature/workspace',
-  branches: ['feature/workspace', 'main', 'develop'],
+  branches: [
+    'feature/workspace',
+    'main',
+    'develop',
+    'origin/feature/branch-picker',
+    'origin/main',
+  ].map((name) => ({
+    name,
+    reference: `${name.startsWith('origin/') ? 'refs/remotes/' : 'refs/heads/'}${name}`,
+    kind: name.startsWith('origin/') ? ('remote' as const) : ('local' as const),
+    current: name === 'feature/workspace',
+    head: 'd4e8f2a12bcae159574a2c2ba0d1c62b988abbcc',
+    upstream: name === 'feature/workspace' ? 'origin/feature/workspace' : null,
+    worktreePath: null,
+    localName: name.replace(/^origin\//, ''),
+  })),
   files: [
     { path: 'src/components/RepositoryList.tsx', status: 'modified', staged: false },
     { path: 'src/components/BranchPicker.tsx', status: 'modified', staged: false },
@@ -134,5 +149,11 @@ export const demoGateway: GitGateway = {
   },
   async configureIdentity() {
     throw new Error('Open the desktop app to configure a repository identity.');
+  },
+  async switchBranch() {
+    throw new Error('Demo mode does not switch real branches.');
+  },
+  async createBranch() {
+    throw new Error('Demo mode does not create real branches.');
   },
 };

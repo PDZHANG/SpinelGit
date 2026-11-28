@@ -349,14 +349,24 @@ kbd {
   margin: 0;
 }
 .dialog-description {
+  overflow-wrap: anywhere;
   color: var(--text-secondary);
   font-size: var(--font-size-md);
   line-height: 1.6;
   margin: 8px 0 16px;
 }
 .dialog-footer {
+  flex-wrap: wrap;
   margin-top: 18px;
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+}
+
+.search-field:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+.search-field input:focus-visible {
+  outline: none;
 }

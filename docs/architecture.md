@@ -39,13 +39,15 @@ hooks + domain/GitGateway
 
 写入 IPC：
 
-| 命令                 | 参数与用途                                                       |
-| -------------------- | ---------------------------------------------------------------- |
-| `create_commit`      | root、paths / summary / description / expectedState、operationId |
-| `fetch_remote`       | root、remote、operationId                                        |
-| `push_remote`        | root、remote、expectedHead、operationId                          |
-| `cancel_operation`   | operationId，通知同一个 OperationContext                         |
-| `configure_identity` | root、name、email，仅配置当前仓库                                |
+| 命令                 | 参数与用途                                                                         |
+| -------------------- | ---------------------------------------------------------------------------------- |
+| `create_commit`      | root、paths / summary / description / expectedState、operationId                   |
+| `fetch_remote`       | root、remote、operationId                                                          |
+| `push_remote`        | root、remote、expectedHead、operationId                                            |
+| `cancel_operation`   | operationId，通知同一个 OperationContext                                           |
+| `configure_identity` | root、name、email，仅配置当前仓库                                                  |
+| `switch_branch`      | root、reference / expectedHead / expectedState / carryChanges、operationId         |
+| `create_branch`      | root、name / startPoint / expectedHead / expectedState / carryChanges、operationId |
 
 数据契约定义在 `src/domain/git.ts`。Rust 核心返回领域类型，Tauri 适配器转换成 DTO；当前字段同名，未来增加字段时两端同步并补测试。
 
@@ -54,6 +56,7 @@ hooks + domain/GitGateway
 - `git --no-pager --literal-pathspecs -C <root>`，参数数组传递，不使用 shell。
 - `status --porcelain=v1 -z --untracked-files=all`；NUL 分隔正确处理空格、中文和换行文件名。重命名跳过对应旧路径字段。
 - 分支使用 symbolic-ref，detached HEAD 显示短哈希；没有 HEAD 的空仓库是有效工作区。
+- 分支元数据用 `for-each-ref` 的 NUL 字段协议读取完整 ref、OID、upstream、worktree 路径和符号引用；列出 local / remote，排除 origin/HEAD 等别名。空仓库显式列出当前未诞生分支，不伪造提交。
 - log 读取当前分支最近 60 条，字段与记录用 NUL 分隔。下一阶段加入 cursor 分页。
 - Changes 默认显示 **HEAD 到工作目录的整体差异**；scope=staged 使用 cached Diff，scope=unstaged 比较 index 与工作区。文件级提交始终包含所选文件当前全部改动，与选取的 Diff 查看范围无关。
 - 历史按第一父提交比较，根提交使用空树语义。历史重命名暂以增加／删除呈现。
@@ -71,7 +74,7 @@ Tauri command 使用 `spawn_blocking`，不阻塞桌面事件循环。前端 eff
 
 首版保留 Linux 原生窗口装饰，交给窗口管理器处理拖动、缩放和系统按钮。默认尺寸 1280×840，最小 900×640。Tauri capability 仅启用 core 与目录选择所需 dialog open；不开放通用 shell 或文件系统插件。
 
-自定义 command 只暴露明确的读取能力，验证绝对仓库路径、相对文件路径与完整 commit OID。前端 CSP 限制本地资源与 IPC。应用不加载远程页面。
+自定义 command 只暴露明确的 Git 读取与受约束的写入能力，验证绝对仓库路径、相对文件路径、完整 ref 与 commit OID。前端 CSP 限制本地资源与 IPC。应用不加载远程页面。
 
 ## 写入事务与取消
 
@@ -89,6 +92,18 @@ Tauri command 使用 `spawn_blocking`，不阻塞桌面事件循环。前端 eff
 ## 远程操作
 
 Fetch / Push 只接受仓库中配置的 remote。Push 校验预期 HEAD、使用明确的当前分支 refspec、设置上游，绝不添加 force。非快进、认证、网络与 hook 失败展示真实诊断。远程 URL 显示前移除 HTTP userinfo。Git 凭据、SSH agent 与签名工具由本机配置提供，应用不保存 token。
+
+## 分支操作
+
+分支管理在 `git-core/branch.rs`，UI 使用独立 BranchPicker，沿用 GitGateway、异步任务、每工作树的 SpinelGit 操作锁与取消机制。DTO 同步 Branch 元数据与请求／结果类型。
+
+- 切换与创建校验审核 stateToken、目标／基础分支 OID、进行中的 Git 操作与冲突；不接受任意 revision 表达式。名称通过 Git check-ref-format 校验，并拒绝选项、HEAD 和会展开的先前分支表达式。
+- 本地切换使用明确名称和 `--no-guess`；远程切换使用明确完整 ref，创建同名本地跟踪分支，已有本地同名分支时拒绝覆盖。已被其他 worktree 占用的分支明确阻止。
+- 新建并切换使用 `git switch -c --no-track` 和经过审核的完整 OID，支持当前 detached HEAD；目标不可检出时不留下新分支。不继承基础分支上游，新分支通过现有 Publish branch 发布。
+- 有未提交文件时 UI 先确认携带全部 staged / unstaged 改动，后端再次要求 carryChanges；不 force、不自动 stash、不递归更新子模块；显式 `--no-overwrite-ignore` 也保护被忽略但尚未跟踪的本地文件。Git 自身持有 index/ref 锁并拒绝覆盖本地文件。暂存内容随正常 Git 切换语义保留，而不是将旧索引强行复制到新 HEAD。
+- 分支表单保存打开时的审核快照；失败后保留名称和提交草稿。Review latest state 显式采纳刷新后的目标，并重新要求携带确认。成功和失败均刷新状态、历史与 Diff，成功切回 Changes。
+- 命令返回后核查分支和 HEAD。hook 失败／超时／取消期间已发生切换时返回未确认结果，提示核对现场，不自动回滚或重试；用户 hook 的副作用不能伪装成已撤销。
+- 空仓库先创建首个提交再新建分支；浏览器只展示表单与确认交互，真实分支写入仅在桌面端启用。
 
 ## 同一服务的 CLI
 

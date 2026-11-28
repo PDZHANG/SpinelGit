@@ -1,16 +1,13 @@
 import { useEffect, useState } from 'react';
-import {
-  ArrowDown,
-  ArrowUp,
-  Check,
-  ChevronDown,
-  FolderGit2,
-  GitBranch,
-  Plus,
-  RefreshCw,
-} from 'lucide-react';
-import { Button, IconButton, Popover, SearchField } from '../ui';
-import type { RepositorySnapshot } from '../../domain/git';
+import { ArrowDown, ArrowUp, Check, ChevronDown, FolderGit2, Plus, RefreshCw } from 'lucide-react';
+import { Button, IconButton, Popover } from '../ui';
+import type {
+  BranchOutcome,
+  CreateBranchRequest,
+  SwitchBranchRequest,
+  RepositorySnapshot,
+} from '../../domain/git';
+import { BranchPicker } from './BranchPicker';
 export function RepositoryToolbar({
   repository,
   loading,
@@ -20,6 +17,11 @@ export function RepositoryToolbar({
   onFetch,
   onPush,
   busy,
+  cancelling,
+  demo,
+  onCancel,
+  onSwitchBranch,
+  onCreateBranch,
 }: {
   repository: RepositorySnapshot | null;
   loading: boolean;
@@ -29,8 +31,12 @@ export function RepositoryToolbar({
   onFetch: (remote: string) => void;
   onPush: (remote: string) => void;
   busy: boolean;
+  cancelling: boolean;
+  demo: boolean;
+  onCancel: () => void;
+  onSwitchBranch: (request: SwitchBranchRequest) => Promise<BranchOutcome>;
+  onCreateBranch: (request: CreateBranchRequest) => Promise<BranchOutcome>;
 }) {
-  const [branchQuery, setBranchQuery] = useState('');
   const [selectedRemote, setSelectedRemote] = useState('origin');
   useEffect(() => {
     setSelectedRemote('origin');
@@ -75,50 +81,24 @@ export function RepositoryToolbar({
           <Plus size={16} /> Open repository…<kbd>Ctrl O</kbd>
         </button>
       </Popover>
-      <Popover
-        className="branch-picker"
-        trigger={
-          <>
-            <span className="toolbar-icon">
-              <GitBranch size={20} strokeWidth={1.6} />
-            </span>
-            <span className="toolbar-label">
-              <small>Current branch</small>
-              <strong>{repository?.branch ?? '—'}</strong>
-            </span>
-            <ChevronDown size={15} />
-          </>
-        }
-      >
-        <SearchField
-          label="Search branches"
-          placeholder="Find a branch…"
-          value={branchQuery}
-          onValueChange={setBranchQuery}
+      {repository ? (
+        <BranchPicker
+          key={repository.root}
+          repository={repository}
+          disabled={loading || busy}
+          busy={busy}
+          cancelling={cancelling}
+          demo={demo}
+          onCancel={onCancel}
+          onSwitch={onSwitchBranch}
+          onCreate={onCreateBranch}
         />
-        <div className="menu-label">LOCAL BRANCHES</div>
-        {repository?.branches
-          .filter((branch) => branch.includes(branchQuery))
-          .map((branch) => (
-            <button
-              key={branch}
-              className="menu-item"
-              onClick={() =>
-                notify(
-                  branch === repository.branch
-                    ? `Already on ${branch}.`
-                    : 'Branch switching is planned for M3. The current branch has not changed.',
-                )
-              }
-            >
-              <GitBranch size={15} />
-              <span>{branch}</span>
-              {branch === repository.branch && <Check size={15} />}
-            </button>
-          ))}
-        <div className="menu-divider" />
-        <p className="menu-hint">Branch operations arrive in M3.</p>
-      </Popover>
+      ) : (
+        <div className="branch-picker toolbar-label">
+          <small>Current branch</small>
+          <strong>—</strong>
+        </div>
+      )}
       <div className="sync-area">
         {!!repository?.remotes.length && (
           <select

@@ -28,7 +28,12 @@ import { RepositoryToolbar } from './components/repository/RepositoryToolbar';
 import { IdentityForm } from './components/repository/IdentityForm';
 import { useCommitDraft } from './hooks/useCommitDraft';
 import { useGitOperation } from './hooks/useGitOperation';
-import type { DiffScope } from './domain/git';
+import type {
+  BranchOutcome,
+  CreateBranchRequest,
+  SwitchBranchRequest,
+  DiffScope,
+} from './domain/git';
 import { CommitComposer } from './components/repository/CommitComposer';
 import { DiffViewer } from './components/repository/DiffViewer';
 import { FileList } from './components/repository/FileList';
@@ -104,6 +109,7 @@ export default function App() {
   }, [repository?.root, repository?.commits[0]?.id]);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (document.querySelector('dialog[open]')) return;
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'r') {
         event.preventDefault();
         refresh();
@@ -184,6 +190,36 @@ export default function App() {
       refresh();
     }
   }
+  async function changeBranch(
+    request: SwitchBranchRequest | CreateBranchRequest,
+  ): Promise<BranchOutcome> {
+    if (!repository || operation.busy || loading)
+      throw new Error('Wait for the repository to finish refreshing.');
+    if (git.mode === 'demo') throw new Error('Open the desktop app to change real branches.');
+    setWarning('');
+    try {
+      const outcome = await operation.run(
+        'name' in request ? 'Creating branch…' : 'Switching branch…',
+        (id) =>
+          'name' in request
+            ? git.createBranch(repository.root, request, id)
+            : git.switchBranch(repository.root, request, id),
+      );
+      if (outcome.confirmed) {
+        setSelectedFile(undefined);
+        setFilter('');
+        setScope('all');
+        changeTab('changes');
+        notify(
+          `${'name' in request ? 'Created and switched to' : 'Switched to'} ${outcome.branch}.`,
+        );
+      }
+      if (outcome.warning) setWarning(outcome.warning);
+      return outcome;
+    } finally {
+      refresh();
+    }
+  }
   async function saveIdentity(name: string, email: string) {
     if (!repository || git.mode === 'demo') return;
     await operation.run('Saving author…', () =>
@@ -243,6 +279,13 @@ export default function App() {
           void synchronize('push', remote);
         }}
         busy={operation.busy}
+        cancelling={operation.cancelling}
+        demo={git.mode === 'demo'}
+        onCancel={() => {
+          void operation.cancel();
+        }}
+        onSwitchBranch={changeBranch}
+        onCreateBranch={changeBranch}
       />
 
       {error && (

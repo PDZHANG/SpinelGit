@@ -81,10 +81,14 @@ export function Popover({
   trigger,
   children,
   className = '',
+  disabled = false,
+  onOpen,
 }: {
   trigger: ReactNode;
   children: ReactNode;
   className?: string;
+  disabled?: boolean;
+  onOpen?: () => void;
 }) {
   const ref = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
@@ -105,8 +109,24 @@ export function Popover({
     };
   }, []);
   return (
-    <details ref={ref} className={`popover ${className}`}>
-      <summary>{trigger}</summary>
+    <details
+      ref={ref}
+      className={`popover ${className}`}
+      onToggle={() => {
+        if (ref.current?.open) {
+          onOpen?.();
+          ref.current.querySelector('input')?.focus();
+        }
+      }}
+    >
+      <summary
+        aria-disabled={disabled}
+        onClick={(event) => {
+          if (disabled) event.preventDefault();
+        }}
+      >
+        {trigger}
+      </summary>
       <div
         className="popover-content"
         onClick={(event) => {
@@ -124,32 +144,44 @@ export function Dialog({
   title,
   children,
   onClose,
+  dismissible = true,
+  focusFirstField = false,
 }: {
   open: boolean;
   title: string;
   children: ReactNode;
   onClose: () => void;
+  dismissible?: boolean;
+  focusFirstField?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   useEffect(() => {
-    if (open && !ref.current?.open) ref.current?.showModal();
-    else if (!open && ref.current?.open) ref.current.close();
-  }, [open]);
+    if (open && !ref.current?.open) {
+      ref.current?.showModal();
+      if (focusFirstField)
+        ref.current
+          ?.querySelector<HTMLElement>('input:not([type="checkbox"]), textarea, select')
+          ?.focus();
+    } else if (!open && ref.current?.open) ref.current.close();
+  }, [open, focusFirstField]);
   return (
     <dialog
       ref={ref}
       className="dialog"
       aria-labelledby={titleId}
-      onCancel={onClose}
+      onCancel={(event) => {
+        event.preventDefault();
+        if (dismissible) onClose();
+      }}
       onClose={onClose}
       onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (dismissible && event.target === event.currentTarget) onClose();
       }}
     >
       <div className="dialog-heading">
         <h2 id={titleId}>{title}</h2>
-        <IconButton icon={X} label="Close dialog" onClick={onClose} />
+        <IconButton icon={X} label="Close dialog" onClick={onClose} disabled={!dismissible} />
       </div>
       {children}
     </dialog>

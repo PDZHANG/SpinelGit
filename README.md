@@ -4,13 +4,15 @@
 
 ## 当前状态
 
-**已实现真实仓库查看、文件级提交，以及 Fetch / Push。用户已确认 Arch 本机可以启动原生应用。**
+**已实现真实仓库查看、文件级提交、分支管理，以及 Fetch / Push。用户已确认 Arch 本机可以启动原生应用。**
 
 - Changes 支持全部、已暂存、未暂存三种 Diff，统一／双栏布局、文件筛选、重命名来源与无末尾换行提示；长 Diff 分批加载。
 - 勾选文件不会立即修改 Git 暂存区。提交包含所选文件当前的全部改动；未选文件已有的暂存／部分暂存内容保留。
 - 提交前校验 HEAD、分支、索引与工作区状态；缺少作者、冲突、进行中的 merge/rebase、稀疏或 split-index 仓库会明确拒绝写入。
 - 仓库级作者设置、按仓库保存提交草稿、失败诊断、任务超时与取消。提交结果不确定时保留草稿并提示核查历史。
 - 可选择已配置 remote，Fetch、普通 Push、首次发布分支并设置上游；不强制推送。凭据交给系统 Git。
+- 分支菜单支持搜索、本地／远程分组、上游与其他工作树占用提示；可指定基础分支创建并切换，也可从远程分支建立本地跟踪分支。
+- 有未提交改动时先确认携带；保护已暂存、未暂存与未跟踪文件，Git 拒绝覆盖时显示真实原因。失败保留草稿和表单，支持取消与重新审核。
 - Rust 核心与 Tauri 解耦；`spinel` CLI 使用同一套服务，供自举提交和自动验证使用。
 - 浏览器明确标注 **Demo workspace**，不产生提交或网络写入；真实能力通过原生端和共享核心提供。
 
@@ -43,7 +45,7 @@ pnpm install
 pnpm tauri dev
 ```
 
-Arch 安装脚本同时处理缺失的 Node.js、pnpm 和 Rust：缺少 Rust 时安装 `rustup`，再以普通用户安装项目要求的 stable 工具链、rustfmt 和 clippy。已有用户目录 rustup 时优先复用；已有系统 Rust 时保留。其他系统首次安装 Rust 请使用 [rustup 官方说明](https://www.rust-lang.org/tools/install)。已有 rustup 但 cargo 未加入 PATH 时，可运行 `source "$HOME/.cargo/env"`。打开桌面端后选择本地 Git 仓库。提交所选文件前请查看 Diff。分支写入和 Pull 尚在后续计划中。
+Arch 安装脚本同时处理缺失的 Node.js、pnpm 和 Rust：缺少 Rust 时安装 `rustup`，再以普通用户安装项目要求的 stable 工具链、rustfmt 和 clippy。已有用户目录 rustup 时优先复用；已有系统 Rust 时保留。其他系统首次安装 Rust 请使用 [rustup 官方说明](https://www.rust-lang.org/tools/install)。已有 rustup 但 cargo 未加入 PATH 时，可运行 `source "$HOME/.cargo/env"`。打开桌面端后选择本地 Git 仓库。提交所选文件前请查看 Diff。点击顶部 Current branch 查看、创建或切换分支；Pull 尚在后续计划中。
 
 ## 常用命令
 
@@ -56,7 +58,7 @@ Arch 安装脚本同时处理缺失的 Node.js、pnpm 和 Rust：缺少 Rust 时
 | `pnpm desktop:reuse` | 复用已启动的本项目 Vite 服务进行桌面调试 |
 | `pnpm check`         | TypeScript 类型检查                      |
 | `pnpm build`         | 前端生产构建                             |
-| `pnpm test`          | Diff 与提交界面流程测试                  |
+| `pnpm test`          | Diff、提交与分支界面流程测试             |
 | `pnpm test:core`     | 真实临时仓库的 Rust 集成测试             |
 | `pnpm format:check`  | 前端与文档格式检查                       |
 | `pnpm doctor:linux`  | 本机 Linux 依赖检查                      |

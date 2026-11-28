@@ -1,6 +1,8 @@
 //! Framework-independent Git operations. Commands never invoke a shell.
+mod branch;
 mod process;
 mod write;
+pub use branch::{Branch, BranchOutcome, CreateBranchRequest, SwitchBranchRequest};
 pub use process::OperationContext;
 use std::{
     fs,
@@ -59,7 +61,7 @@ pub struct Snapshot {
     pub root: String,
     pub name: String,
     pub branch: String,
-    pub branches: Vec<String>,
+    pub branches: Vec<Branch>,
     pub files: Vec<ChangedFile>,
     pub commits: Vec<Commit>,
     pub upstream: Option<String>,
@@ -187,16 +189,7 @@ impl Repository {
                 git(&self.root, &["rev-parse", "--short", "HEAD"])
                     .map(|id| format!("Detached · {}", id.trim()))
             })?;
-        let mut branches: Vec<String> = git(
-            &self.root,
-            &["for-each-ref", "--format=%(refname:short)", "refs/heads"],
-        )?
-        .lines()
-        .map(str::to_string)
-        .collect();
-        if branches.is_empty() {
-            branches.push(branch.clone());
-        }
+        let branches = self.branches()?;
         let mut commits = Vec::new();
         if self.has_head() {
             let log = git(

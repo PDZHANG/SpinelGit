@@ -1094,3 +1094,161 @@ summary > svg:last-child {
   flex-shrink: 0;
   padding: 3px 6px;
 }
+
+/* Branch management keeps long lists inside the menu, including small windows. */
+.branch-picker .popover-content {
+  width: 360px;
+  max-width: calc(100vw - var(--sidebar-width) - 24px);
+  padding: 0;
+  overflow: hidden;
+}
+.branch-menu-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  font-size: var(--font-size-lg);
+}
+.branch-menu-heading > span {
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+}
+.branch-menu-list {
+  max-height: min(340px, calc(100vh - 300px));
+  overflow-y: auto;
+  padding: 0 6px 6px;
+}
+.branch-menu-item {
+  gap: 8px;
+}
+.branch-menu-item > span {
+  min-width: 0;
+}
+.branch-menu-item strong {
+  display: block;
+  font-size: var(--font-size-md);
+  font-weight: 550;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.branch-menu-item small {
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+}
+.branch-menu-item.is-current {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.branch-menu-item:disabled {
+  cursor: default;
+  opacity: 1;
+}
+.branch-menu-item:disabled:not(.is-current) {
+  color: var(--text-secondary);
+}
+.branch-menu-item:disabled:not(.is-current) > svg {
+  color: var(--text-muted);
+}
+.branch-menu-item:disabled:not(.is-current):hover {
+  background: transparent;
+}
+.branch-menu-item > svg {
+  flex-shrink: 0;
+}
+.branch-menu-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-muted);
+}
+.branch-menu-footer small {
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+  max-width: 150px;
+}
+.branch-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 0 12px;
+  margin: 8px 0;
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+.branch-note svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.branch-field-help,
+.branch-field-error {
+  margin: 6px 0 0;
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+.branch-field-error {
+  color: var(--negative);
+}
+.branch-base-select {
+  cursor: pointer;
+}
+.branch-carry-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-top: 16px;
+  font-size: var(--font-size-md);
+  line-height: 1.5;
+}
+.branch-carry-option input {
+  margin-top: 2px;
+}
+.branch-carry-option small {
+  display: block;
+  margin-top: 4px;
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+}
+.branch-action-error {
+  font-size: var(--font-size-sm);
+  color: var(--negative);
+  background: var(--negative-bg);
+  border-radius: var(--radius-sm);
+  padding: 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 140px;
+  overflow: auto;
+}
+.branch-destination {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  background: var(--accent-soft);
+  border-radius: var(--radius-md);
+  color: var(--accent-text);
+}
+.branch-destination strong,
+.branch-destination small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.branch-destination span {
+  min-width: 0;
+  font-size: var(--font-size-sm);
+}
+.branch-destination strong {
+  font-size: var(--font-size-lg);
+  margin-top: 2px;
+}
+.branch-dialog-note {
+  color: var(--text-secondary);
+  font-size: var(--font-size-md);
+  line-height: 1.6;
+}

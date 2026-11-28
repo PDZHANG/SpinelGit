@@ -1,5 +1,8 @@
 use serde::{Deserialize, Serialize};
-use spinel_git_core::{ChangedFile, Commit, CommitRequest, OperationContext, Repository, Snapshot};
+use spinel_git_core::{
+    Branch, BranchOutcome, ChangedFile, Commit, CommitRequest, CreateBranchRequest,
+    OperationContext, Repository, Snapshot, SwitchBranchRequest,
+};
 use std::{collections::HashMap, sync::Mutex};
 use tauri::State;
 
@@ -57,7 +60,7 @@ pub struct SnapshotDto {
     root: String,
     name: String,
     branch: String,
-    branches: Vec<String>,
+    branches: Vec<BranchDto>,
     files: Vec<FileDto>,
     commits: Vec<CommitDto>,
     upstream: Option<String>,
@@ -76,7 +79,7 @@ impl From<Snapshot> for SnapshotDto {
             root: repo.root,
             name: repo.name,
             branch: repo.branch,
-            branches: repo.branches,
+            branches: repo.branches.into_iter().map(Into::into).collect(),
             files: repo.files.into_iter().map(Into::into).collect(),
             commits: repo.commits.into_iter().map(Into::into).collect(),
             upstream: repo.upstream,
@@ -246,4 +249,108 @@ pub async fn configure_identity(root: String, name: String, email: String) -> Re
     })
     .await
     .map_err(|error| error.to_string())?
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BranchDto {
+    name: String,
+    reference: String,
+    kind: String,
+    current: bool,
+    head: Option<String>,
+    upstream: Option<String>,
+    worktree_path: Option<String>,
+    local_name: Option<String>,
+}
+impl From<Branch> for BranchDto {
+    fn from(branch: Branch) -> Self {
+        Self {
+            name: branch.name,
+            reference: branch.reference,
+            kind: branch.kind,
+            current: branch.current,
+            head: branch.head,
+            upstream: branch.upstream,
+            worktree_path: branch.worktree_path,
+            local_name: branch.local_name,
+        }
+    }
+}
+#[derive(Serialize)]
+pub struct BranchResult {
+    branch: String,
+    confirmed: bool,
+    warning: Option<String>,
+}
+impl From<BranchOutcome> for BranchResult {
+    fn from(value: BranchOutcome) -> Self {
+        Self {
+            branch: value.branch,
+            confirmed: value.confirmed,
+            warning: value.warning,
+        }
+    }
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SwitchBranchInput {
+    reference: String,
+    expected_head: String,
+    expected_state: String,
+    carry_changes: bool,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateBranchInput {
+    name: String,
+    start_point: String,
+    expected_head: String,
+    expected_state: String,
+    carry_changes: bool,
+}
+#[tauri::command]
+pub async fn switch_branch(
+    root: String,
+    request: SwitchBranchInput,
+    operation_id: String,
+    tasks: State<'_, Tasks>,
+) -> Result<BranchResult, String> {
+    task(tasks, operation_id, move |context| {
+        Repository::open(&root)?
+            .switch_branch(
+                &SwitchBranchRequest {
+                    reference: request.reference,
+                    expected_head: request.expected_head,
+                    expected_state: request.expected_state,
+                    carry_changes: request.carry_changes,
+                },
+                &context,
+            )
+            .map(Into::into)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn create_branch(
+    root: String,
+    request: CreateBranchInput,
+    operation_id: String,
+    tasks: State<'_, Tasks>,
+) -> Result<BranchResult, String> {
+    task(tasks, operation_id, move |context| {
+        Repository::open(&root)?
+            .create_branch(
+                &CreateBranchRequest {
+                    name: request.name,
+                    start_point: request.start_point,
+                    expected_head: request.expected_head,
+                    expected_state: request.expected_state,
+                    carry_changes: request.carry_changes,
+                },
+                &context,
+            )
+            .map(Into::into)
+    })
+    .await
 }

@@ -30,11 +30,40 @@ export interface Commit {
   timestamp: number;
 }
 
+export interface Branch {
+  name: string;
+  reference: string;
+  kind: 'local' | 'remote';
+  current: boolean;
+  head: string | null;
+  upstream: string | null;
+  worktreePath: string | null;
+  localName: string | null;
+}
+export interface SwitchBranchRequest {
+  reference: string;
+  expectedHead: string;
+  expectedState: string;
+  carryChanges: boolean;
+}
+export interface CreateBranchRequest {
+  name: string;
+  startPoint: string;
+  expectedHead: string;
+  expectedState: string;
+  carryChanges: boolean;
+}
+export interface BranchOutcome {
+  branch: string;
+  confirmed: boolean;
+  warning: string | null;
+}
+
 export interface RepositorySnapshot {
   root: string;
   name: string;
   branch: string;
-  branches: string[];
+  branches: Branch[];
   files: ChangedFile[];
   commits: Commit[];
   upstream: string | null;
@@ -58,4 +87,14 @@ export interface GitGateway {
   push(root: string, remote: string, expectedHead: string, operationId: string): Promise<string>;
   cancel(operationId: string): Promise<boolean>;
   configureIdentity(root: string, name: string, email: string): Promise<void>;
+  switchBranch(
+    root: string,
+    request: SwitchBranchRequest,
+    operationId: string,
+  ): Promise<BranchOutcome>;
+  createBranch(
+    root: string,
+    request: CreateBranchRequest,
+    operationId: string,
+  ): Promise<BranchOutcome>;
 }

@@ -1,5 +1,11 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
-import type { ChangedFile, CommitOutcome, GitGateway, RepositorySnapshot } from '../domain/git';
+import type {
+  BranchOutcome,
+  ChangedFile,
+  CommitOutcome,
+  GitGateway,
+  RepositorySnapshot,
+} from '../domain/git';
 import { demoGateway } from './demo';
 
 const desktopGateway: GitGateway = {
@@ -16,6 +22,10 @@ const desktopGateway: GitGateway = {
   cancel: (operationId) => invoke<boolean>('cancel_operation', { operationId }),
   configureIdentity: (root, name, email) =>
     invoke<void>('configure_identity', { root, name, email }),
+  switchBranch: (root, request, operationId) =>
+    invoke<BranchOutcome>('switch_branch', { root, request, operationId }),
+  createBranch: (root, request, operationId) =>
+    invoke<BranchOutcome>('create_branch', { root, request, operationId }),
 };
 
 export const git = isTauri() ? desktopGateway : demoGateway;

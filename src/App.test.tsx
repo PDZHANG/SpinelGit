@@ -13,13 +13,26 @@ const gateway = vi.hoisted(() => ({
   push: vi.fn(),
   cancel: vi.fn(),
   configureIdentity: vi.fn(),
+  switchBranch: vi.fn(),
+  createBranch: vi.fn(),
 }));
 vi.mock('./services/git', () => ({ git: gateway, chooseRepository: vi.fn() }));
 const initial: RepositorySnapshot = {
   root: '/tmp/spinel-ui-test',
   name: 'test-repository',
   branch: 'main',
-  branches: ['main'],
+  branches: [
+    {
+      name: 'main',
+      reference: 'refs/heads/main',
+      kind: 'local',
+      current: true,
+      head: 'a'.repeat(40),
+      upstream: null,
+      worktreePath: '/tmp/spinel-ui-test',
+      localName: 'main',
+    },
+  ],
   files: [
     {
       path: 'selected.ts',
@@ -188,5 +201,259 @@ describe('real repository commit workflow', () => {
     expect(
       (screen.getByRole('textbox', { name: 'Commit summary' }) as HTMLInputElement).value,
     ).toBe('waiting on a hook');
+  });
+});
+
+const feature = {
+  name: 'feature/work',
+  reference: 'refs/heads/feature/work',
+  kind: 'local' as const,
+  current: false,
+  head: 'b'.repeat(40),
+  upstream: null,
+  worktreePath: null,
+  localName: 'feature/work',
+};
+const remoteBranch = {
+  ...feature,
+  name: 'origin/topic',
+  reference: 'refs/remotes/origin/topic',
+  kind: 'remote' as const,
+  head: 'c'.repeat(40),
+  localName: 'topic',
+};
+function branchWorkspace(files = initial.files) {
+  gateway.snapshot.mockResolvedValue({
+    ...initial,
+    files,
+    branches: [
+      ...initial.branches,
+      feature,
+      remoteBranch,
+      {
+        ...feature,
+        name: 'occupied',
+        reference: 'refs/heads/occupied',
+        localName: 'occupied',
+        worktreePath: '/tmp/another-worktree',
+      },
+    ],
+  });
+}
+function branchMenu() {
+  fireEvent.click(
+    screen
+      .getAllByText('Current branch')
+      .find((element) => element.closest('summary'))!
+      .closest('summary')!,
+  );
+}
+
+describe('branch management', () => {
+  it('searches local and remote branches, shows occupancy, and carries changes only after confirmation', async () => {
+    branchWorkspace();
+    await workspace();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Commit summary' }), {
+      target: { value: 'keep draft across branches' },
+    });
+    branchMenu();
+    expect(
+      (screen.getByRole('button', { name: 'Switch to occupied' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search branches' }), {
+      target: { value: 'TOPIC' },
+    });
+    expect(screen.getByRole('button', { name: 'Track origin/topic' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Switch to feature/work' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Track origin/topic' }));
+    expect(await screen.findByRole('dialog', { name: 'Bring your changes?' })).toBeTruthy();
+    expect(gateway.switchBranch).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Stay on current branch' }));
+    expect(gateway.switchBranch).not.toHaveBeenCalled();
+    branchMenu();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search branches' }), {
+      target: { value: '' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to feature/work' }));
+    gateway.switchBranch.mockResolvedValue({
+      branch: feature.name,
+      confirmed: true,
+      warning: null,
+    });
+    gateway.snapshot.mockResolvedValue({
+      ...initial,
+      branch: feature.name,
+      head: feature.head,
+      branches: [
+        { ...feature, current: true },
+        { ...initial.branches[0], current: false },
+      ],
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Bring changes and switch' }));
+    await waitFor(() =>
+      expect(gateway.switchBranch).toHaveBeenCalledWith(
+        initial.root,
+        {
+          reference: feature.reference,
+          expectedHead: feature.head,
+          expectedState: initial.stateToken,
+          carryChanges: true,
+        },
+        expect.any(String),
+      ),
+    );
+    expect(await screen.findByText('Switched to feature/work.')).toBeTruthy();
+    expect(
+      (screen.getByRole('textbox', { name: 'Commit summary' }) as HTMLInputElement).value,
+    ).toBe('keep draft across branches');
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Bring your changes?' })).toBeNull(),
+    );
+  });
+
+  it('validates a new name, selects an explicit remote base, and keeps the commit draft', async () => {
+    branchWorkspace();
+    await workspace();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Commit summary' }), {
+      target: { value: 'my draft' },
+    });
+    branchMenu();
+    fireEvent.click(screen.getByRole('button', { name: 'New branch…' }));
+    const input = screen.getByRole('textbox', { name: 'Name' });
+    fireEvent.change(input, { target: { value: 'main' } });
+    fireEvent.blur(input);
+    expect(screen.getByText('A local branch with this name already exists.')).toBeTruthy();
+    expect(
+      (screen.getByRole('button', { name: 'Create branch' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    fireEvent.change(input, { target: { value: 'feature/new' } });
+    fireEvent.change(screen.getByLabelText('Create branch based on…'), {
+      target: { value: remoteBranch.reference },
+    });
+    expect(
+      (screen.getByRole('button', { name: 'Create branch' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    fireEvent.click(screen.getByRole('checkbox', { name: /Bring my 2 uncommitted changes/ }));
+    gateway.createBranch.mockResolvedValue({
+      branch: 'feature/new',
+      confirmed: true,
+      warning: null,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Create branch' }));
+    await waitFor(() =>
+      expect(gateway.createBranch).toHaveBeenCalledWith(
+        initial.root,
+        {
+          name: 'feature/new',
+          startPoint: remoteBranch.reference,
+          expectedHead: remoteBranch.head,
+          expectedState: initial.stateToken,
+          carryChanges: true,
+        },
+        expect.any(String),
+      ),
+    );
+    expect(await screen.findByText('Created and switched to feature/new.')).toBeTruthy();
+    expect(
+      (screen.getByRole('textbox', { name: 'Commit summary' }) as HTMLInputElement).value,
+    ).toBe('my draft');
+  });
+
+  it('switches a clean worktree directly and refreshes after a safe Git refusal', async () => {
+    branchWorkspace([]);
+    render(<App />);
+    await screen.findByText('0 changed files');
+    branchMenu();
+    gateway.switchBranch.mockRejectedValue('Local files would be overwritten.');
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to feature/work' }));
+    expect(await screen.findByText('Local files would be overwritten.')).toBeTruthy();
+    expect(gateway.switchBranch).toHaveBeenCalledWith(
+      initial.root,
+      expect.objectContaining({ carryChanges: false, reference: feature.reference }),
+      expect.any(String),
+    );
+    await waitFor(() => expect(gateway.snapshot.mock.calls.length).toBeGreaterThan(1));
+    expect(screen.queryByText('Switched to feature/work.')).toBeNull();
+  });
+
+  it('keeps the new branch dialog and name on failure and reports uncertain outcomes without success', async () => {
+    branchWorkspace();
+    await workspace();
+    branchMenu();
+    fireEvent.click(screen.getByRole('button', { name: 'New branch…' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), {
+      target: { value: 'keep-this-name' },
+    });
+    fireEvent.click(screen.getByRole('checkbox', { name: /Bring my 2 uncommitted changes/ }));
+    gateway.createBranch.mockRejectedValue('The base branch changed. Refresh before trying again.');
+    gateway.snapshot.mockResolvedValue({ ...initial, stateToken: 'refreshed-state' });
+    fireEvent.click(screen.getByRole('button', { name: 'Create branch' }));
+    await waitFor(() =>
+      expect(
+        screen.getAllByText('The base branch changed. Refresh before trying again.').length,
+      ).toBeGreaterThan(0),
+    );
+    expect((screen.getByRole('textbox', { name: 'Name' }) as HTMLInputElement).value).toBe(
+      'keep-this-name',
+    );
+    await waitFor(() => expect(gateway.snapshot.mock.calls.length).toBeGreaterThan(1));
+    fireEvent.click(screen.getByRole('button', { name: 'Review latest state' }));
+    expect(
+      (screen.getByRole('button', { name: 'Create branch' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    fireEvent.click(screen.getByRole('checkbox', { name: /Bring my 2 uncommitted changes/ }));
+    gateway.createBranch.mockResolvedValue({
+      branch: 'keep-this-name',
+      confirmed: false,
+      warning: 'HEAD changed during a cancelled hook. Verify the branch.',
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Create branch' }));
+    await waitFor(() =>
+      expect(gateway.createBranch).toHaveBeenLastCalledWith(
+        initial.root,
+        expect.objectContaining({
+          expectedState: 'refreshed-state',
+          name: 'keep-this-name',
+          carryChanges: true,
+        }),
+        expect.any(String),
+      ),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getAllByText('HEAD changed during a cancelled hook. Verify the branch.').length,
+      ).toBeGreaterThan(0),
+    );
+    expect(screen.queryByText('Created and switched to keep-this-name.')).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Create a branch' })).toBeTruthy();
+  });
+
+  it('offers task cancellation in the branch dialog and prevents dismissing a running operation', async () => {
+    branchWorkspace();
+    await workspace();
+    branchMenu();
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to feature/work' }));
+    let reject: (reason: unknown) => void = () => {};
+    gateway.switchBranch.mockImplementation(
+      () =>
+        new Promise((_resolve, fail) => {
+          reject = fail;
+        }),
+    );
+    gateway.cancel.mockResolvedValue(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Bring changes and switch' }));
+    const cancel = await screen.findByRole('button', { name: 'Cancel operation' });
+    const dialog = screen.getByRole('dialog', { name: 'Bring your changes?' });
+    const cancelEvent = new Event('cancel', { cancelable: true });
+    fireEvent(dialog, cancelEvent);
+    expect(cancelEvent.defaultPrevented).toBe(true);
+    expect(dialog.hasAttribute('open')).toBe(true);
+    fireEvent.click(cancel);
+    await waitFor(() => expect(gateway.cancel).toHaveBeenCalledWith(expect.any(String)));
+    reject('Operation cancelled.');
+    await waitFor(() =>
+      expect(screen.getAllByText('Operation cancelled.').length).toBeGreaterThan(0),
+    );
+    expect(screen.queryByText('Switched to feature/work.')).toBeNull();
   });
 });
