@@ -1,0 +1,95 @@
+# 系统架构
+
+## 分层
+
+```text
+React App / repository components
+        ↓
+hooks + domain/GitGateway
+        ├─ browser → DemoGateway（显式演示）
+        └─ desktop → Tauri invoke
+                         ↓
+                  DTO + async command adapter
+                         ↓ spawn_blocking
+                   spinel-git-core
+                         ↓ argument array
+                      system Git
+```
+
+同一组组件用于浏览器预览与原生桌面。模式通过 Tauri 环境检测选择，不会在桌面 IPC 失败时偷偷切换演示数据。无本地 HTTP 服务、无 Node 运行时。
+
+## 边界
+
+| 层                    | 职责                                                           | 不承担                  |
+| --------------------- | -------------------------------------------------------------- | ----------------------- |
+| UI primitives         | 通用按钮、标签、Tabs、弹窗、菜单、空状态、表单控件             | 仓库状态和 IPC          |
+| Repository components | 文件列表、Diff、提交区与历史展示                               | 拼装命令                |
+| Hooks                 | 加载、错误、选择、刷新、忽略过期响应                           | Git 协议解析            |
+| GitGateway            | TypeScript 数据契约与服务替换点                                | 组件视觉                |
+| Tauri adapter         | IPC、序列化、目录选择、异步执行                                | Git 业务规则            |
+| git-core              | 仓库验证、Git 子进程、状态／历史／Diff、临时索引提交与远程同步 | UI、Tauri、系统认证存储 |
+
+## 已有 IPC
+
+| 命令                  | 参数                                                       | 返回                           |
+| --------------------- | ---------------------------------------------------------- | ------------------------------ |
+| `repository_snapshot` | `path: string`，绝对目录                                   | `RepositorySnapshot`           |
+| `file_diff`           | `root, path, commit?: string, scope?: all/staged/unstaged` | unified patch 或明确的预览提示 |
+| `commit_files`        | `root, commit: string`                                     | `ChangedFile[]`                |
+
+写入 IPC：
+
+| 命令                 | 参数与用途                                                       |
+| -------------------- | ---------------------------------------------------------------- |
+| `create_commit`      | root、paths / summary / description / expectedState、operationId |
+| `fetch_remote`       | root、remote、operationId                                        |
+| `push_remote`        | root、remote、expectedHead、operationId                          |
+| `cancel_operation`   | operationId，通知同一个 OperationContext                         |
+| `configure_identity` | root、name、email，仅配置当前仓库                                |
+
+数据契约定义在 `src/domain/git.ts`。Rust 核心返回领域类型，Tauri 适配器转换成 DTO；当前字段同名，未来增加字段时两端同步并补测试。
+
+## Git 读取约定
+
+- `git --no-pager --literal-pathspecs -C <root>`，参数数组传递，不使用 shell。
+- `status --porcelain=v1 -z --untracked-files=all`；NUL 分隔正确处理空格、中文和换行文件名。重命名跳过对应旧路径字段。
+- 分支使用 symbolic-ref，detached HEAD 显示短哈希；没有 HEAD 的空仓库是有效工作区。
+- log 读取当前分支最近 60 条，字段与记录用 NUL 分隔。下一阶段加入 cursor 分页。
+- Changes 默认显示 **HEAD 到工作目录的整体差异**；scope=staged 使用 cached Diff，scope=unstaged 比较 index 与工作区。文件级提交始终包含所选文件当前全部改动，与选取的 Diff 查看范围无关。
+- 历史按第一父提交比较，根提交使用空树语义。历史重命名暂以增加／删除呈现。
+- 禁用 external diff 与 textconv；关闭可选锁与终端认证输入。
+- 单次 Git 输出上限 2 MiB；stderr 并行排空，仅保留 8 KiB 诊断。超限终止子进程并报告。
+- 未跟踪文件预览上限 512 KiB；检测二进制、非 UTF-8 和符号链接，符号链接预览不跟随到外部文件。
+
+## 异步与状态
+
+Tauri command 使用 `spawn_blocking`，不阻塞桌面事件循环。前端 effect 忽略过期响应，避免快速切换文件或仓库时旧结果覆盖新视图。刷新由手动按钮、Ctrl R、窗口重新聚焦触发。
+
+选中文件、勾选集合、草稿属于界面状态。当前主题和上次仓库使用 WebView localStorage。提交草稿按仓库路径独立持久化，失败／取消保留，确认提交成功后清空。未来最近仓库／偏好迁移至应用配置目录的 JSON；无需数据库。不得在配置中记录 token 或私钥。
+
+## 原生窗口与权限
+
+首版保留 Linux 原生窗口装饰，交给窗口管理器处理拖动、缩放和系统按钮。默认尺寸 1280×840，最小 900×640。Tauri capability 仅启用 core 与目录选择所需 dialog open；不开放通用 shell 或文件系统插件。
+
+自定义 command 只暴露明确的读取能力，验证绝对仓库路径、相对文件路径与完整 commit OID。前端 CSP 限制本地资源与 IPC。应用不加载远程页面。
+
+## 写入事务与取消
+
+1. 每个仓库使用 `spinel-operation.lock` 串行化 SpinelGit 写任务，提交另持有 Git 标准 `index.lock`，与其他 Git 客户端协调。
+2. `stateToken` 结合 HEAD、分支、索引字节、状态与文件大小／修改时间，提交前及准备暂存后重新核对；不匹配就拒绝，要求刷新。
+3. 在真实 Git 目录内建立事务目录，复制当前索引。选中文件用 NUL pathspec 暂存到副本，并以 `git commit --only` 创建提交；重命名自动带上旧路径。已暂存删除不会重复传给 git add。
+4. 成功后副本索引仅所选路径变化，原子发布到真实 index；未选文件的暂存 blob 保留。失败前真实索引从未被替换。
+5. 尊重 Git hooks 和签名配置。hook 可能自行更改工作区；SpinelGit 不自动回滚这些用户脚本产生的文件改动。
+6. 每个子进程有输出上限与超时。Linux 启动独立进程组，取消／超时终止 Git、hook 与 SSH 子进程。读取默认 30 秒，写任务子命令默认 180 秒。
+7. 若取消／错误期间 HEAD 已改变，返回明确的未确认结果，保留草稿、原始索引和事务恢复索引，避免自动重试或伪装成未提交。发布索引失败同样报告已存在的提交及恢复位置。
+8. 原生 Tasks 注册 operationId 与共享取消标志；UI 显示当前步骤与取消按钮，不伪造百分比进度。
+
+`stateToken` 是常规并发编辑防护，基于元数据的工作树校验不等同于对抗恶意并发进程的内容沙箱。稀疏与 split-index 仓库首版明确拒绝写入，以免破坏不支持的索引格式。
+
+## 远程操作
+
+Fetch / Push 只接受仓库中配置的 remote。Push 校验预期 HEAD、使用明确的当前分支 refspec、设置上游，绝不添加 force。非快进、认证、网络与 hook 失败展示真实诊断。远程 URL 显示前移除 HTTP userinfo。Git 凭据、SSH agent 与签名工具由本机配置提供，应用不保存 token。
+
+## 同一服务的 CLI
+
+`crates/git-core/src/bin/spinel.rs` 提供 status / diff / identity / commit / fetch / push。它直接调用桌面 IPC 使用的 Repository 方法，避免为自动化另写一套提交实现。headless commit 必须显式 `--all --message-file`，实际提交前同样获取并校验 review state。该入口用于本项目自举和无原生 UI 自动化能力的环境，不把 CLI 验证描述成原生窗口点击验证。

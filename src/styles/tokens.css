@@ -1,0 +1,72 @@
+/* Shared design tokens. Components consume semantic variables, never theme values. */
+:root {
+  font-family:
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  --font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+  --canvas: #f8f9fc;
+  --surface: #fff;
+  --surface-muted: #f5f6f9;
+  --surface-hover: #f0f1f6;
+  --text: #272b39;
+  --text-secondary: #777c8e;
+  --text-muted: #999eac;
+  --border: #e7e9f0;
+  --border-strong: #d8dce7;
+  --accent: #7963d4;
+  --accent-hover: #6952c7;
+  --accent-soft: #efebfa;
+  --accent-text: #7058c7;
+  --positive: #399a73;
+  --positive-bg: #edf8f1;
+  --negative: #cb6574;
+  --negative-bg: #fff0f0;
+  --hunk-bg: #f1f3fa;
+  --keyword: #9b65af;
+  --string: #5b8b73;
+  --shadow-menu: 0 10px 40px #24243817, 0 2px 8px #2424380a;
+  --shadow-dialog: 0 24px 100px #17152a33;
+  --radius-sm: 5px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --sidebar-width: 304px;
+  color-scheme: light;
+  color: var(--text);
+  background: var(--canvas);
+}
+
+:root[data-theme='dark'] {
+  --canvas: #181a22;
+  --surface: #1f222d;
+  --surface-muted: #242733;
+  --surface-hover: #2d3040;
+  --text: #e4e6ef;
+  --text-secondary: #a2a8bc;
+  --text-muted: #7f879c;
+  --border: #303443;
+  --border-strong: #41485e;
+  --accent: #9881ed;
+  --accent-hover: #a48ef5;
+  --accent-soft: #342d4e;
+  --accent-text: #b7a3ff;
+  --positive: #73cda3;
+  --positive-bg: #20392f;
+  --negative: #ec94a1;
+  --negative-bg: #412b34;
+  --hunk-bg: #282d40;
+  --keyword: #c59bdc;
+  --string: #95c4a5;
+  color-scheme: dark;
+}

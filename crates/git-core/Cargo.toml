@@ -1,0 +1,7 @@
+[package]
+name = "spinel-git-core"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "Framework-independent Git workflows for SpinelGit"
+publish = false

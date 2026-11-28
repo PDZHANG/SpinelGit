@@ -1,0 +1,28 @@
+import { invoke, isTauri } from '@tauri-apps/api/core';
+import type { ChangedFile, CommitOutcome, GitGateway, RepositorySnapshot } from '../domain/git';
+import { demoGateway } from './demo';
+
+const desktopGateway: GitGateway = {
+  mode: 'desktop',
+  snapshot: (path) => invoke<RepositorySnapshot>('repository_snapshot', { path }),
+  diff: (root, path, commit, scope = 'all') =>
+    invoke<string>('file_diff', { root, path, commit: commit ?? null, scope }),
+  commitFiles: (root, commit) => invoke<ChangedFile[]>('commit_files', { root, commit }),
+  commit: (root, request, operationId) =>
+    invoke<CommitOutcome>('create_commit', { root, request, operationId }),
+  fetch: (root, remote, operationId) => invoke<void>('fetch_remote', { root, remote, operationId }),
+  push: (root, remote, expectedHead, operationId) =>
+    invoke<string>('push_remote', { root, remote, expectedHead, operationId }),
+  cancel: (operationId) => invoke<boolean>('cancel_operation', { operationId }),
+  configureIdentity: (root, name, email) =>
+    invoke<void>('configure_identity', { root, name, email }),
+};
+
+export const git = isTauri() ? desktopGateway : demoGateway;
+
+export async function chooseRepository(): Promise<string | null> {
+  if (!isTauri()) return null;
+  const { open } = await import('@tauri-apps/plugin-dialog');
+  const result = await open({ directory: true, multiple: false, title: 'Open a Git repository' });
+  return typeof result === 'string' ? result : null;
+}

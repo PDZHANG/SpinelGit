@@ -1,0 +1,51 @@
+# 设计系统与组件库
+
+## 视觉方向
+
+清爽、安静、信息密度适合开发工具。浅灰背景、白色内容面、紫色强调；深色模式使用独立语义配色。主内容使用中性系统字体，Diff 使用本机等宽字体，不依赖远程字体。
+
+保留 GitHub Desktop 的核心信息架构：顶部仓库／分支／同步；左侧 Changes / History；左下提交；右侧 Diff。原生系统标题栏负责窗口操作。
+
+## Tokens
+
+源文件为 `src/styles/tokens.css`，基础组件样式独立在 `src/styles/ui.css`，由组件库入口导入；工作区布局位于 `src/styles/app.css`。使用 CSS 变量：
+
+| 类型     | 示例                                                                     |
+| -------- | ------------------------------------------------------------------------ |
+| 面与文字 | `--canvas`, `--surface`, `--surface-muted`, `--text`, `--text-secondary` |
+| 状态     | `--accent`, `--accent-soft`, `--positive`, `--negative`                  |
+| Diff     | `--positive-bg`, `--negative-bg`, `--hunk-bg`, `--keyword`, `--string`   |
+| 尺寸     | 4/8/12/16/20/24 间距，5/8/12 圆角，304px 默认左栏                        |
+| 层次     | `--border`, `--border-strong`, `--shadow-menu`, `--shadow-dialog`        |
+
+新增组件优先使用语义 token。组件不得复制一套主题色。状态不只靠颜色：文件使用 M/A/D/R/U/!，Diff 显示 +/− 与行号。
+
+## 分层组件
+
+基础库位于 `src/components/ui`，通过统一 barrel 导出，暂不拆成独立 npm 包。达到第二个使用场景再提取组件，避免为一个按钮建立过度通用的配置体系。
+
+| 组件       | 职责与约定                                                      |
+| ---------- | --------------------------------------------------------------- |
+| Button     | primary / secondary / ghost；支持原生 button 属性和禁用态       |
+| IconButton | 必须提供 label，同时设置 aria-label 与 title                    |
+| Badge      | neutral / accent / success 语义提示                             |
+| Tabs       | 泛型 value；ARIA tablist、tab、tabpanel 关联；方向键与 Home/End |
+| Popover    | 原生 details/summary；点击外部和 Escape 关闭，保持自然 Tab 顺序 |
+| Dialog     | 原生 dialog；焦点约束、Escape、遮罩关闭、恢复触发位置           |
+| EmptyState | 图标、标题、说明与可选操作                                      |
+| 表单控件   | 统一 Input / Checkbox / SearchField 样式与标注规范              |
+
+业务组件位于 `components/repository`：FileList / FileStatusBadge、CommitComposer、DiffViewer 等。业务组件接收数据与回调，不直接调用 invoke。
+
+## 布局与状态
+
+- 所有面板独立处理滚动，整个应用不产生额外纵向滚动条。
+- 低于 1050px 缩小侧栏和次要提示，原生最小宽度 900px。
+- 小高度下收紧工具栏与文件行，提交区仍可使用。
+- Diff 行保留空格、制表符与原始行号；支持横向滚动、统一和双栏模式。
+- 鼠标、键盘均能访问操作；focus-visible 清晰；尊重 prefers-reduced-motion。
+- 加载、错误、空白、不可用和未来功能分别呈现，禁止无说明的“成功”提示。
+
+## 组件迭代
+
+后续按实际使用提取 ToolbarSelect、TaskProgress、RepositoryMenu、BranchMenu、FormField。引入重型 UI 框架或编辑器需先说明实际需求与体积影响。
