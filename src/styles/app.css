@@ -67,9 +67,9 @@ summary svg {
   overflow: hidden;
 }
 .app-header {
-  height: 58px;
-  min-height: 58px;
-  padding: 0 24px;
+  height: 46px;
+  min-height: 46px;
+  padding: 0 16px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -81,7 +81,7 @@ summary svg {
   align-items: center;
 }
 .brand {
-  gap: 11px;
+  gap: 8px;
 }
 .brand > strong {
   font-size: 17px;
@@ -112,34 +112,35 @@ summary svg {
 }
 .workspace-label {
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--font-size-sm);
 }
 .header-actions {
-  gap: 10px;
+  gap: 6px;
 }
 .header-actions > .badge {
-  margin-right: 8px;
-  font-size: 10px;
+  margin-right: 4px;
+  font-size: var(--font-size-xs);
 }
 .repository-toolbar {
-  min-height: 80px;
+  min-height: 58px;
   display: flex;
   align-items: center;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
-  padding: 0 24px;
-  gap: 20px;
+  padding: 0 12px;
+  gap: 12px;
   z-index: 5;
+  flex-shrink: 0;
 }
 .repository-picker {
-  width: calc(var(--sidebar-width) - 28px);
+  width: calc(var(--sidebar-width) - 12px);
   flex-shrink: 0;
-  padding-right: 16px;
+  padding-right: 10px;
   border-right: 1px solid var(--border);
 }
 .toolbar-icon {
-  width: 34px;
-  height: 36px;
+  width: 28px;
+  height: 32px;
   color: var(--text-secondary);
   display: grid;
   place-items: center;
@@ -147,16 +148,16 @@ summary svg {
 .toolbar-label {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 2px;
   flex: 1;
   min-width: 0;
 }
 .toolbar-label small {
-  font-size: 10px;
+  font-size: var(--font-size-xs);
   color: var(--text-secondary);
 }
 .toolbar-label strong {
-  font-size: 13px;
+  font-size: var(--font-size-lg);
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -166,9 +167,10 @@ summary > svg:last-child {
   color: var(--text-muted);
 }
 .branch-picker {
-  min-width: 240px;
-  max-width: 380px;
-  width: 30%;
+  min-width: 190px;
+  max-width: 340px;
+  width: auto;
+  flex: 1;
 }
 .sync-area {
   margin-left: auto;
@@ -177,13 +179,13 @@ summary > svg:last-child {
   gap: 12px;
 }
 .sync-area > .button {
-  height: 35px;
+  height: 32px;
 }
 .sync-count {
   display: inline-flex;
   gap: 4px;
   align-items: center;
-  font-size: 11px;
+  font-size: var(--font-size-sm);
   color: var(--text-secondary);
 }
 .sync-count svg:nth-of-type(2) {
@@ -210,36 +212,38 @@ summary > svg:last-child {
   overflow: auto;
 }
 .file-list-heading {
-  min-height: 47px;
+  min-height: 36px;
   display: flex;
   align-items: center;
-  padding: 0 20px;
+  padding: 0 14px;
   gap: 8px;
   justify-content: space-between;
+  flex-shrink: 0;
 }
 .file-list-heading > label {
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 11px;
+  gap: 8px;
+  font-size: var(--font-size-sm);
   font-weight: 550;
 }
 .selected-count {
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: var(--font-size-xs);
 }
 .file-list {
-  padding: 0 8px 12px;
+  padding: 0 6px 6px;
 }
 .file-row {
-  min-height: 58px;
+  min-height: var(--file-row-height);
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 0 12px;
+  gap: 8px;
+  padding: 0 8px;
   position: relative;
   border-radius: var(--radius-md);
-  margin-bottom: 3px;
+  margin-bottom: 0;
+  height: var(--file-row-height);
 }
 .file-row:hover {
   background: var(--surface-muted);
@@ -250,8 +254,8 @@ summary > svg:last-child {
 .file-row.is-selected::before {
   content: '';
   position: absolute;
-  left: -8px;
-  height: 25px;
+  left: -6px;
+  height: 24px;
   width: 3px;
   background: var(--accent);
   border-radius: 0 3px 3px 0;
@@ -259,14 +263,14 @@ summary > svg:last-child {
 .file-select {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   padding: 0;
   border: 0;
   background: none;
   flex: 1;
   min-width: 0;
   text-align: left;
-  height: 58px;
+  height: var(--file-row-height);
 }
 .file-icon {
   color: var(--text-secondary);
@@ -278,27 +282,29 @@ summary > svg:last-child {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  gap: 5px;
+  gap: 0;
   flex: 1;
 }
 .file-name > span {
-  font-size: 11px;
+  font-size: var(--font-size-lg);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 500;
+  line-height: 20px;
 }
 .file-name > small {
-  font-size: 10px;
+  font-size: var(--font-size-sm);
   color: var(--text-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  line-height: 16px;
 }
 .file-status {
-  font-size: 9px;
-  height: 16px;
-  min-width: 16px;
+  font-size: var(--font-size-xs);
+  height: 18px;
+  min-width: 18px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -307,8 +313,8 @@ summary > svg:last-child {
 }
 .file-status--modified,
 .file-status--renamed {
-  color: #b49145;
-  background: #b4914512;
+  color: var(--warning);
+  background: var(--warning-bg);
 }
 .file-status--added,
 .file-status--untracked {
@@ -322,7 +328,7 @@ summary > svg:last-child {
 }
 .list-empty {
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--font-size-md);
   text-align: center;
   padding: 20px 12px;
   line-height: 1.8;
@@ -330,57 +336,58 @@ summary > svg:last-child {
 .commit-composer {
   flex-shrink: 0;
   border-top: 1px solid var(--border);
-  padding: 18px 16px 13px;
+  padding: 12px;
 }
 .composer-label {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 13px;
+  margin-bottom: 8px;
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: var(--font-size-sm);
 }
 .avatar {
   display: inline-flex;
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   align-items: center;
   justify-content: center;
   background: var(--accent-soft);
   color: var(--accent-text);
   border-radius: 50%;
   margin-left: auto;
-  font-size: 10px;
+  font-size: var(--font-size-xs);
   font-weight: 650;
 }
 .summary-input {
-  height: 37px;
+  height: 34px;
   font-weight: 500;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 .description-input {
-  height: 76px;
-  min-height: 48px;
+  height: 60px;
+  min-height: 44px;
   resize: vertical;
   max-height: 140px;
-  line-height: 1.7;
+  line-height: 1.4;
 }
 .commit-composer .button {
-  margin-top: 12px;
+  margin-top: 8px;
   width: 100%;
-  height: 36px;
+  height: 34px;
   gap: 9px;
-  font-size: 11px;
+  font-size: var(--font-size-md);
 }
 .commit-composer .button > span {
   flex: 1;
   text-align: left;
 }
 .composer-hint {
-  font-size: 10px;
+  font-size: var(--font-size-xs);
   text-align: center;
   color: var(--text-muted);
-  margin: 10px 0 0;
+  margin: 6px 0 0;
+  line-height: 16px;
 }
 .composer-hint > span {
   color: var(--text-secondary);
@@ -390,30 +397,31 @@ summary > svg:last-child {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: 0 26px 22px;
+  padding: 0 14px 12px;
 }
 .content-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 101px;
+  min-height: 60px;
   flex-shrink: 0;
-  gap: 12px;
+  gap: 8px;
 }
 .content-heading h1 {
   font-size: 18px;
   font-weight: 550;
   letter-spacing: -0.45px;
-  margin: 0 0 8px;
+  margin: 0 0 3px;
   line-height: 1.3;
 }
 .content-heading p {
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: var(--font-size-sm);
   margin: 0;
+  line-height: 17px;
 }
 .review-badge {
-  font-size: 10px;
+  font-size: var(--font-size-xs);
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -433,16 +441,18 @@ summary > svg:last-child {
   box-shadow: 0 2px 8px #272b3903;
 }
 .diff-breadcrumb {
-  min-height: 43px;
+  min-height: 34px;
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 0 18px;
-  font-size: 10px;
+  padding: 0 12px;
+  font-size: var(--font-size-sm);
   color: var(--text-muted);
   border-bottom: 1px solid var(--border);
   overflow: hidden;
   white-space: nowrap;
+  justify-content: space-between;
+  flex-shrink: 0;
 }
 .diff-breadcrumb strong {
   color: var(--text-secondary);
@@ -451,13 +461,14 @@ summary > svg:last-child {
   text-overflow: ellipsis;
 }
 .diff-toolbar {
-  min-height: 53px;
+  min-height: 40px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 17px;
+  padding: 0 12px;
   border-bottom: 1px solid var(--border);
   gap: 10px;
+  flex-shrink: 0;
 }
 .diff-file-title,
 .diff-tools {
@@ -467,7 +478,8 @@ summary > svg:last-child {
   min-width: 0;
 }
 .diff-file-title {
-  font-size: 11px;
+  font-size: var(--font-size-md);
+  gap: 8px;
 }
 .diff-file-title > svg {
   color: var(--text-muted);
@@ -480,15 +492,15 @@ summary > svg:last-child {
 }
 .diff-file-title .badge {
   text-transform: capitalize;
-  font-size: 9px;
+  font-size: var(--font-size-xs);
 }
 .diff-tools {
-  gap: 10px;
+  gap: 8px;
   flex-shrink: 0;
 }
 .diff-stat {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--font-size-sm);
   font-weight: 550;
 }
 .additions {
@@ -515,7 +527,7 @@ summary > svg:last-child {
   border: 0;
   color: var(--text-muted);
   height: 24px;
-  width: 29px;
+  width: 27px;
   background: transparent;
   border-radius: 4px;
   display: grid;
@@ -530,15 +542,15 @@ summary > svg:last-child {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding-bottom: 24px;
+  padding-bottom: 12px;
 }
 .diff-line,
 .diff-hunk {
-  min-height: 24px;
+  min-height: var(--code-line-height);
   display: flex;
   font-family: var(--font-mono);
-  font-size: 11px;
-  line-height: 24px;
+  font-size: var(--font-size-code);
+  line-height: var(--code-line-height);
   white-space: pre;
   min-width: max-content;
 }
@@ -550,17 +562,17 @@ summary > svg:last-child {
   tab-size: 2;
 }
 .line-number {
-  width: 39px;
+  width: 34px;
   flex-shrink: 0;
   text-align: right;
-  padding-right: 12px;
+  padding-right: 8px;
   color: var(--text-muted);
   user-select: none;
-  font-size: 10px;
+  font-size: var(--font-size-xs);
 }
 .line-marker {
-  width: 26px;
-  padding-left: 5px;
+  width: 22px;
+  padding-left: 4px;
   flex-shrink: 0;
   user-select: none;
   color: var(--text-muted);
@@ -580,12 +592,12 @@ summary > svg:last-child {
 .diff-hunk {
   background: var(--hunk-bg);
   color: var(--text-secondary);
-  min-height: 31px;
+  min-height: 26px;
   align-items: center;
-  font-size: 10px;
+  font-size: var(--font-size-sm);
 }
 .diff-hunk > span {
-  width: 104px;
+  width: 90px;
   text-align: center;
   color: var(--text-muted);
   flex-shrink: 0;
@@ -600,14 +612,15 @@ summary > svg:last-child {
   color: var(--text-muted);
 }
 .diff-footer {
-  min-height: 34px;
+  min-height: 26px;
   border-top: 1px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 16px;
+  padding: 0 12px;
   color: var(--text-muted);
-  font-size: 9px;
+  font-size: var(--font-size-xs);
+  flex-shrink: 0;
 }
 .diff-footer > span {
   display: flex;
@@ -643,17 +656,17 @@ summary > svg:last-child {
 .split-cell {
   display: flex;
   font-family: var(--font-mono);
-  font-size: 11px;
-  line-height: 24px;
+  font-size: var(--font-size-code);
+  line-height: var(--code-line-height);
   white-space: pre;
   overflow-x: auto;
-  min-height: 24px;
+  min-height: var(--code-line-height);
 }
 .split-cell:first-child {
   border-right: 1px solid var(--border);
 }
 .split-cell .line-number {
-  width: 38px;
+  width: 34px;
 }
 .diff-line--empty {
   background: var(--surface-muted);
@@ -665,7 +678,7 @@ summary > svg:last-child {
   gap: 10px;
   color: var(--text-secondary);
   padding: 80px 20px;
-  font-size: 12px;
+  font-size: var(--font-size-md);
 }
 .spinning {
   animation: spin 1s linear infinite;
@@ -676,15 +689,16 @@ summary > svg:last-child {
   }
 }
 .status-bar {
-  min-height: 31px;
+  min-height: 26px;
   border-top: 1px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 20px;
-  font-size: 10px;
+  padding: 0 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-secondary);
   background: var(--surface);
+  flex-shrink: 0;
 }
 .status-bar > div {
   display: flex;
@@ -701,7 +715,7 @@ summary > svg:last-child {
   background: var(--accent);
 }
 .linux-tag {
-  font-size: 9px;
+  font-size: var(--font-size-xs);
   color: var(--text-muted);
 }
 .history-heading {
@@ -709,25 +723,25 @@ summary > svg:last-child {
   align-items: center;
   gap: 7px;
   color: var(--text-secondary);
-  font-size: 11px;
-  padding: 18px 20px 12px;
+  font-size: var(--font-size-sm);
+  padding: 10px 14px 8px;
 }
 .history-heading .badge {
   margin-left: auto;
 }
 .commit-list {
-  padding: 0 8px 8px;
+  padding: 0 6px 6px;
   flex-shrink: 0;
 }
 .commit-item {
   border: 0;
   background: none;
   display: flex;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
   text-align: left;
   border-radius: var(--radius-md);
-  padding: 13px 11px;
+  padding: 8px;
 }
 .commit-item:hover {
   background: var(--surface-muted);
@@ -740,15 +754,15 @@ summary > svg:last-child {
 }
 .commit-item strong {
   display: block;
-  font-size: 11px;
+  font-size: var(--font-size-md);
   font-weight: 550;
-  line-height: 1.5;
+  line-height: 1.4;
 }
 .commit-item small {
   display: block;
-  font-size: 10px;
+  font-size: var(--font-size-sm);
   color: var(--text-secondary);
-  padding-top: 5px;
+  padding-top: 2px;
 }
 .commit-item small > span {
   color: var(--text-muted);
@@ -758,22 +772,22 @@ summary > svg:last-child {
   padding-top: 1px;
 }
 .history-file-label {
-  font-size: 9px;
-  letter-spacing: 1px;
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.6px;
   color: var(--text-muted);
-  padding: 16px 20px;
+  padding: 10px 14px;
   border-top: 1px solid var(--border);
 }
 .history-tip {
-  min-height: 80px;
+  min-height: 56px;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: 8px;
   border-top: 1px solid var(--border);
   color: var(--text-muted);
-  font-size: 10px;
-  line-height: 1.7;
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
 }
 .history-tip svg {
   color: var(--accent);
@@ -793,7 +807,7 @@ summary > svg:last-child {
   color: var(--negative);
   background: var(--negative-bg);
   padding: 8px 20px;
-  font-size: 12px;
+  font-size: var(--font-size-md);
   border-bottom: 1px solid var(--border);
 }
 .error-banner > span {
@@ -803,7 +817,7 @@ summary > svg:last-child {
   background: var(--negative-bg);
   color: var(--negative);
   padding: 15px;
-  font-size: 12px;
+  font-size: var(--font-size-md);
   white-space: pre-wrap;
 }
 .toast {
@@ -823,7 +837,7 @@ summary > svg:last-child {
   padding: 12px 14px;
   max-width: min(650px, 90vw);
   width: max-content;
-  font-size: 12px;
+  font-size: var(--font-size-md);
   line-height: 1.6;
 }
 .toast > svg {
@@ -840,24 +854,24 @@ summary > svg:last-child {
 .field-label {
   display: block;
   color: var(--text-secondary);
-  font-size: 11px;
-  margin: 20px 0 8px;
+  font-size: var(--font-size-sm);
+  margin: 14px 0 6px;
 }
 .setting-row,
 .shortcut-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 18px 0;
+  padding: 12px 0;
   border-top: 1px solid var(--border);
-  font-size: 12px;
+  font-size: var(--font-size-md);
 }
 .setting-row strong {
   font-weight: 550;
 }
 .setting-row small {
   display: block;
-  font-size: 10px;
+  font-size: var(--font-size-sm);
   color: var(--text-muted);
   margin-top: 6px;
 }
@@ -866,15 +880,15 @@ summary > svg:last-child {
   gap: 6px;
 }
 .theme-options .button {
-  font-size: 11px;
+  font-size: var(--font-size-sm);
   height: 31px;
   padding: 0 9px;
 }
 .settings-note {
-  font-size: 10px;
-  line-height: 1.9;
+  font-size: var(--font-size-xs);
+  line-height: 1.6;
   color: var(--text-muted);
-  margin: 20px 0 0;
+  margin: 14px 0 0;
 }
 .help-note {
   display: flex;
@@ -888,43 +902,22 @@ summary > svg:last-child {
 }
 .help-note p {
   margin: 0;
-  font-size: 11px;
-  line-height: 1.8;
-}
-@media (min-width: 1500px) {
-  :root {
-    --sidebar-width: 328px;
-  }
-  .content-panel {
-    padding-right: 34px;
-    padding-left: 34px;
-  }
-  .diff-line,
-  .split-cell {
-    font-size: 12px;
-    line-height: 26px;
-  }
+  font-size: var(--font-size-sm);
+  line-height: 1.6;
 }
 @media (max-width: 1050px) {
   :root {
     --sidebar-width: 280px;
   }
   .content-panel {
-    padding-left: 18px;
-    padding-right: 18px;
+    padding-left: 12px;
+    padding-right: 12px;
   }
   .review-badge {
     display: none;
   }
-  .content-heading h1 {
-    font-size: 16px;
-  }
   .branch-picker {
-    min-width: 210px;
-  }
-  .repository-toolbar {
-    gap: 10px;
-    padding: 0 16px;
+    min-width: 180px;
   }
   .sync-count {
     display: none;
@@ -932,27 +925,22 @@ summary > svg:last-child {
   .diff-file-title .badge {
     display: none;
   }
-  .diff-line {
-    font-size: 10px;
-  }
 }
 @media (max-height: 740px) {
+  :root {
+    --file-row-height: 40px;
+  }
   .content-heading {
-    min-height: 80px;
+    min-height: 56px;
   }
   .repository-toolbar {
-    min-height: 70px;
-  }
-  .file-row,
-  .file-select {
-    min-height: 48px;
-    height: 48px;
+    min-height: 54px;
   }
   .commit-composer {
-    padding-top: 12px;
+    padding: 10px 12px;
   }
   .description-input {
-    height: 54px;
+    height: 48px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -973,7 +961,7 @@ summary > svg:last-child {
   gap: 10px;
   padding: 9px 22px;
   border-bottom: 1px solid var(--border);
-  font-size: 12px;
+  font-size: var(--font-size-md);
   flex-shrink: 0;
 }
 .operation-banner {
@@ -1012,14 +1000,14 @@ summary > svg:last-child {
   opacity: 0.65;
 }
 .remote-select,
-.diff-scope-bar select {
+.diff-scope-select {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--text-secondary);
   font: inherit;
   padding: 6px;
-  font-size: 11px;
+  font-size: var(--font-size-sm);
 }
 .remote-select {
   max-width: 88px;
@@ -1027,43 +1015,22 @@ summary > svg:last-child {
 .sync-area {
   gap: 8px;
 }
-.diff-scope-bar {
-  min-height: 36px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 4px 16px;
-  border-bottom: 1px solid var(--border);
-  color: var(--text-muted);
-  font-size: 10px;
-}
-.diff-scope-bar > span {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.diff-scope-bar select {
-  max-width: 155px;
-  font-size: 10px;
-}
 .diff-notice {
-  padding: 4px 24px 4px 104px;
+  padding: 4px 16px 4px 90px;
   background: var(--hunk-bg);
   color: var(--text-secondary);
-  font: 10px var(--font-mono);
+  font: var(--font-size-sm) var(--font-mono);
 }
 .composer-policy {
-  margin: 9px 0 0;
+  margin: 5px 0 0;
   color: var(--text-muted);
-  font-size: 9px;
-  line-height: 1.6;
+  font-size: var(--font-size-xs);
+  line-height: 15px;
   text-align: center;
 }
 .composer-blocked {
   color: var(--negative);
-  font-size: 10px;
+  font-size: var(--font-size-sm);
   line-height: 1.6;
   margin: 10px 0 0;
 }
@@ -1071,7 +1038,7 @@ summary > svg:last-child {
   background: none;
   border: 0;
   padding: 10px 0 0;
-  font-size: 11px;
+  font-size: var(--font-size-md);
   color: var(--accent-text);
 }
 .identity-form {
@@ -1079,21 +1046,51 @@ summary > svg:last-child {
   padding-top: 15px;
 }
 .identity-form h3 {
-  font-size: 13px;
+  font-size: var(--font-size-md);
   font-weight: 550;
   margin: 0 0 8px;
 }
 .identity-form > p {
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: var(--font-size-sm);
   line-height: 1.7;
 }
 .identity-form .field-label {
   margin-top: 12px;
 }
 .identity-saved {
-  font-size: 10px;
+  font-size: var(--font-size-xs);
   color: var(--positive);
   margin-right: auto;
   align-self: center;
+}
+.diff-path {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+}
+.diff-path > svg {
+  flex-shrink: 0;
+}
+.diff-path > span {
+  flex-shrink: 0;
+}
+.diff-path > span:nth-of-type(2) {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.diff-path > strong {
+  min-width: 0;
+  flex-shrink: 0;
+  max-width: 60%;
+}
+.diff-scope-select {
+  max-width: 150px;
+  flex-shrink: 0;
+  padding: 3px 6px;
 }

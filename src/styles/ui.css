@@ -1,7 +1,7 @@
 /* Shared component styles; all colors use semantic tokens. */
 .icon-button {
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   display: inline-flex;
   justify-content: center;
   align-items: center;
@@ -21,8 +21,8 @@
   background: var(--surface-muted);
   color: var(--text-secondary);
   border-radius: var(--radius-sm);
-  padding: 3px 7px;
-  font-size: 10px;
+  padding: 2px 6px;
+  font-size: var(--font-size-xs);
   font-weight: 500;
   white-space: nowrap;
   line-height: 1.3;
@@ -38,14 +38,14 @@
   color: var(--positive);
 }
 .button {
-  height: 34px;
+  height: 32px;
   border-radius: var(--radius-md);
-  padding: 0 12px;
+  padding: 0 10px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  font-size: 12px;
+  gap: 6px;
+  font-size: var(--font-size-md);
   font-weight: 550;
   white-space: nowrap;
   border: 1px solid transparent;
@@ -80,10 +80,10 @@
 .popover > summary {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   cursor: pointer;
   list-style: none;
-  padding: 8px 10px;
+  padding: 6px 8px;
   border-radius: var(--radius-md);
 }
 .popover > summary::-webkit-details-marker {
@@ -107,10 +107,10 @@
   box-shadow: var(--shadow-menu);
 }
 .menu-label {
-  font-size: 9px;
-  letter-spacing: 1.2px;
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.7px;
   color: var(--text-muted);
-  padding: 10px;
+  padding: 8px;
   font-weight: 650;
 }
 .menu-item {
@@ -120,9 +120,9 @@
   gap: 10px;
   border: 0;
   background: transparent;
-  padding: 10px;
+  padding: 8px;
   text-align: left;
-  font-size: 12px;
+  font-size: var(--font-size-md);
   border-radius: var(--radius-sm);
 }
 .menu-item:hover {
@@ -134,9 +134,9 @@
 }
 .menu-item small {
   display: block;
-  font-size: 10px;
+  font-size: var(--font-size-sm);
   color: var(--text-muted);
-  margin-top: 4px;
+  margin-top: 2px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -150,7 +150,7 @@
 }
 .menu-hint {
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: var(--font-size-sm);
   padding: 0 10px;
 }
 .popover-content .search-field {
@@ -160,7 +160,7 @@ kbd {
   color: var(--text-muted);
   border: 1px solid var(--border);
   font-family: inherit;
-  font-size: 10px;
+  font-size: var(--font-size-xs);
   line-height: 18px;
   min-width: 18px;
   text-align: center;
@@ -169,20 +169,22 @@ kbd {
 }
 .tabs {
   display: flex;
-  min-height: 55px;
+  min-height: 40px;
   border-bottom: 1px solid var(--border);
-  padding: 0 20px;
-  gap: 22px;
+  padding: 0 14px;
+  gap: 20px;
+  height: 40px;
+  flex-shrink: 0;
 }
 .tabs button {
   background: none;
   border: 0;
   border-bottom: 2px solid transparent;
   display: flex;
-  gap: 8px;
+  gap: 6px;
   align-items: center;
-  padding: 0 4px;
-  font-size: 12px;
+  padding: 0 2px;
+  font-size: var(--font-size-md);
   font-weight: 550;
   color: var(--text-secondary);
 }
@@ -195,7 +197,7 @@ kbd {
   background: var(--surface-hover);
   min-width: 20px;
   padding: 2px 5px;
-  font-size: 10px;
+  font-size: var(--font-size-xs);
   text-align: center;
   color: var(--text-secondary);
 }
@@ -208,8 +210,8 @@ kbd {
   -webkit-appearance: none;
   background: var(--surface);
   border: 1px solid var(--border-strong);
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   border-radius: 4px;
   margin: 0;
   flex-shrink: 0;
@@ -242,10 +244,10 @@ kbd {
   border: 1px solid var(--border);
   background: var(--surface);
   border-radius: var(--radius-md);
-  height: 33px;
-  margin: 0 16px 12px;
-  padding: 0 9px;
-  gap: 8px;
+  height: 30px;
+  margin: 0 12px 8px;
+  padding: 0 8px;
+  gap: 6px;
   color: var(--text-muted);
   flex-shrink: 0;
 }
@@ -258,7 +260,7 @@ kbd {
   min-width: 0;
   width: 100%;
   color: var(--text);
-  font-size: 11px;
+  font-size: var(--font-size-md);
   outline: none;
 }
 .search-field input::placeholder {
@@ -270,9 +272,10 @@ kbd {
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   width: 100%;
-  padding: 10px 11px;
-  font-size: 11px;
+  padding: 7px 9px;
+  font-size: var(--font-size-md);
   outline: none;
+  line-height: 18px;
 }
 .text-input::placeholder {
   color: var(--text-muted);
@@ -288,9 +291,9 @@ kbd {
   flex: 1;
   text-align: center;
   color: var(--text-secondary);
-  padding: 40px;
-  font-size: 12px;
-  line-height: 1.8;
+  padding: 28px;
+  font-size: var(--font-size-md);
+  line-height: 1.6;
 }
 .empty-state-icon {
   width: 68px;
@@ -324,7 +327,7 @@ kbd {
   color: var(--text);
   background: var(--surface);
   border: 1px solid var(--border);
-  padding: 24px;
+  padding: 20px;
   border-radius: 16px;
   width: 480px;
   max-width: calc(100vw - 48px);
@@ -347,12 +350,12 @@ kbd {
 }
 .dialog-description {
   color: var(--text-secondary);
-  font-size: 12px;
-  line-height: 1.8;
-  margin: 10px 0 22px;
+  font-size: var(--font-size-md);
+  line-height: 1.6;
+  margin: 8px 0 16px;
 }
 .dialog-footer {
-  margin-top: 24px;
+  margin-top: 18px;
   display: flex;
   justify-content: flex-end;
   gap: 8px;

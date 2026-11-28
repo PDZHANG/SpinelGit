@@ -10,15 +10,20 @@
 
 源文件为 `src/styles/tokens.css`，基础组件样式独立在 `src/styles/ui.css`，由组件库入口导入；工作区布局位于 `src/styles/app.css`。使用 CSS 变量：
 
-| 类型     | 示例                                                                     |
-| -------- | ------------------------------------------------------------------------ |
-| 面与文字 | `--canvas`, `--surface`, `--surface-muted`, `--text`, `--text-secondary` |
-| 状态     | `--accent`, `--accent-soft`, `--positive`, `--negative`                  |
-| Diff     | `--positive-bg`, `--negative-bg`, `--hunk-bg`, `--keyword`, `--string`   |
-| 尺寸     | 4/8/12/16/20/24 间距，5/8/12 圆角，304px 默认左栏                        |
-| 层次     | `--border`, `--border-strong`, `--shadow-menu`, `--shadow-dialog`        |
+| 类型     | 示例                                                                        |
+| -------- | --------------------------------------------------------------------------- |
+| 面与文字 | `--canvas`, `--surface`, `--surface-muted`, `--text`, `--text-secondary`    |
+| 状态     | `--accent`, `--accent-soft`, `--positive`, `--negative`                     |
+| Diff     | `--positive-bg`, `--negative-bg`, `--hunk-bg`, `--keyword`, `--string`      |
+| 尺寸     | 4/8/12/16/20/24 间距，5/8/12 圆角，304px 默认左栏                           |
+| 字号     | `--font-size-xs/sm/md/lg` 为 11/12/13/14px，代码独立使用 `--font-size-code` |
+| 层次     | `--border`, `--border-strong`, `--shadow-menu`, `--shadow-dialog`           |
 
 新增组件优先使用语义 token。组件不得复制一套主题色。状态不只靠颜色：文件使用 M/A/D/R/U/!，Diff 显示 +/− 与行号。
+
+文件名使用 14px，路径与辅助说明使用 12px，表单和主要操作使用 13px。Diff 代码使用 13px 等宽字与 22px 行高；11px 仅用于行号、徽标和状态说明。浅色与深色主题分别提高次要文字、行号和状态颜色的对比度，修改／重命名状态使用 `--warning` 与 `--warning-bg`。
+
+默认应用栏 46px、仓库工具栏 58px、页签 40px、文件行 42px，内容面水平内边距 14px。Diff 路径与范围选择共用一行，保留完整路径提示；代码工具栏 40px。通过收紧容器间距提高密度，不通过缩小字体适配小窗口。
 
 ## 分层组件
 
@@ -41,7 +46,7 @@
 
 - 所有面板独立处理滚动，整个应用不产生额外纵向滚动条。
 - 低于 1050px 缩小侧栏和次要提示，原生最小宽度 900px。
-- 小高度下收紧工具栏与文件行，提交区仍可使用。
+- 高度不超过 740px 时，仓库工具栏收紧为 54px、文件行为 40px，提交区仍可使用；文件名和代码字号保持不变。
 - Diff 行保留空格、制表符与原始行号；支持横向滚动、统一和双栏模式。
 - 鼠标、键盘均能访问操作；focus-visible 清晰；尊重 prefers-reduced-motion。
 - 加载、错误、空白、不可用和未来功能分别呈现，禁止无说明的“成功”提示。

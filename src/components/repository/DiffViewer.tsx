@@ -147,18 +147,19 @@ export function DiffViewer({
   return (
     <section className="diff-viewer" aria-label={`Changes to ${file.path}`}>
       <div className="diff-breadcrumb">
-        <span>Changes</span>
-        <ChevronRight size={13} />
-        <span>{parts.join('/') || 'Repository'}</span>
-        <ChevronRight size={13} />
-        <strong>{filename}</strong>
-      </div>
-      {onScopeChange && (
-        <div className="diff-scope-bar">
-          <span>
-            {file.originalPath ? `${file.originalPath} → ${file.path}` : 'Review before committing'}
-          </span>
+        <div
+          className="diff-path"
+          title={file.originalPath ? `${file.originalPath} → ${file.path}` : file.path}
+        >
+          <span>Changes</span>
+          <ChevronRight size={13} />
+          <span>{parts.join('/') || 'Repository'}</span>
+          <ChevronRight size={13} />
+          <strong>{filename}</strong>
+        </div>
+        {onScopeChange && (
           <select
+            className="diff-scope-select"
             aria-label="Diff scope"
             value={scope}
             onChange={(event) => onScopeChange(event.target.value as DiffScope)}
@@ -167,8 +168,8 @@ export function DiffViewer({
             <option value="staged">Staged changes</option>
             <option value="unstaged">Unstaged changes</option>
           </select>
-        </div>
-      )}
+        )}
+      </div>
       <div className="diff-toolbar">
         <div className="diff-file-title">
           <FileCode2 size={18} strokeWidth={1.5} />
