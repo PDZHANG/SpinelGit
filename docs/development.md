@@ -108,6 +108,8 @@ host-spawn -no-pty -cwd /home/allen/Code/SpinelGit bash -lc \
 
 Wayland 下的 Dock 和 Alt+Tab 通过窗口应用 ID 关联菜单资源。Tauri 已启用 `app.enableGTKAppId`，使用 `dev.spinel.git`；不要只更换菜单图标或依赖 X11 的 `StartupWMClass`。替换安装后需要关闭旧窗口并重新启动，已存在窗口不会自动变更其应用 ID。参见 [Tauri GTK 应用 ID 配置](https://v2.tauri.app/reference/config/#enablegtkappid)。
 
+`pnpm package:linux` 后执行 `pnpm install:linux`，可重现本机用户安装。安装脚本校验 SHA256 后原子替换程序、创建菜单项，并为图标使用 `dev.spinel.git-<内容哈希>` 文件名。在 SpinelOS 中，Dock 的解码图标缓存按路径和尺寸保存，不检查同一路径文件的修改；仅覆盖 PNG、更新 GTK 缓存或重启应用仍可能显示旧图。新图标名称配合 `sync-desktop` 刷新动作会使 Dock 和下一次 Alt+Tab 重新加载资源。
+
 ## 已知限制
 
 - 用户已确认 Arch 本机正常启动；本轮写入流程由核心仓库测试与前端模拟网关测试覆盖，原生 UI 自动点击不可用。

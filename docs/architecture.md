@@ -79,6 +79,8 @@ Tauri command 使用 `spawn_blocking`，不阻塞桌面事件循环。前端 eff
 
 Linux 开启 `app.enableGTKAppId`，让窗口以 `dev.spinel.git` 注册 GTK 应用，与用户菜单的 `dev.spinel.git.desktop` 及图标名对应，供 Wayland 的 Dock / Alt+Tab 正确匹配；`StartupWMClass` 仅作为 X11 兼容信息。该设置同时使 GTK 应用 ID 在会话总线上唯一。构建脚本显式跟踪 icons 目录，避免仅更换图标时仍复用旧内嵌资源。
 
+用户安装由 `scripts/install-linux.sh` 完成，校验 release 后原子替换二进制。菜单的 Icon 名称包含源 SVG 的内容哈希，提供新文件路径，避免桌面长期缓存旧位图；保留不带哈希的应用 ID 图标供兼容解析。SpinelOS 安装后调用其 `sync-desktop` 动作刷新应用目录及运行窗口图标，无需重启 shell。
+
 自定义 command 只暴露明确的 Git 读取与受约束的写入能力，验证绝对仓库路径、相对文件路径、完整 ref 与 commit OID。前端 CSP 限制本地资源与 IPC。应用不加载远程页面。
 
 ## 写入事务与取消

@@ -19,7 +19,8 @@
     "doctor:linux": "bash scripts/doctor.sh",
     "preview": "vite preview",
     "tauri": "tauri",
-    "package:linux": "bash scripts/package-linux.sh"
+    "package:linux": "bash scripts/package-linux.sh",
+    "install:linux": "bash scripts/install-linux.sh"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",

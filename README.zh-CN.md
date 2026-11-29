@@ -66,6 +66,8 @@ pnpm package:linux
 
 打包后的应用无需 pnpm、Cargo 或开发服务器。依赖详情与常见问题见 [Linux 开发指南](docs/development.md)。
 
+打包后运行 `pnpm install:linux`，可安装到当前用户目录并添加应用菜单入口；更新时会替换程序并刷新桌面图标。
+
 ## 完成第一次提交
 
 1. 点击 **Open repository**，选择已有的本地 Git 仓库。

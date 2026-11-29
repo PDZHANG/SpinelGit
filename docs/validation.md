@@ -159,3 +159,12 @@ Fetch / Pull 合并为一个随已知远程状态切换的按钮，移除独立�
 - Arch / SpinelOS 宿主完成新的前端类型检查、生产构建、Tauri Release 和 AppImage；Prettier、Rust fmt 和 git diff --check 通过。仅调整原生配置与构建依赖，前端及 Git 核心沿用此前 24 / 51 项结果。
 - 在独立会话总线、临时 XDG 目录和无屏幕 Broadway GTK 后端启动实际 Release 二进制，确认其注册 `dev.spinel.git` 并持续运行；测试结束只终止自行创建的进程，不关闭用户应用或操作仓库。隔离环境产生预期的 OpenGL / AT-SPI / portal 警告，应用身份检查通过。
 - 重新整理交付文件并更新本机用户安装与图标缓存。该验证证明原生应用 ID 已生效，不等同于直接操作用户桌面检查 Dock / Alt+Tab；现有旧窗口需完全退出后重开。
+
+## SpinelOS Dock 图像缓存失效（2026-11-29）
+
+用户重启后的截图仍显示旧图后，进一步只读检查本机 SpinelOS shell 实现：`get_cached_surface` 使用 `路径@尺寸` 为键，不检查文件修改；应用目录自动刷新只比较条目数量。因此同名替换图标、更新 GTK 缓存及重启 SpinelGit 都不能保证 shell 重新加载图像，GTK 应用 ID 的修正没有覆盖这一层缓存。
+
+- 新增 `scripts/install-linux.sh` 与 `pnpm install:linux`，校验 release SHA256、原子替换本机程序，菜单 Icon 使用源 SVG 内容哈希组成的新名称，并安装对应 PNG / SVG。保留标准 ID 图标以兼容其他解析方式。
+- 在宿主执行安装，生成 `dev.spinel.git-ccfd88b002ddeac6` 图标名，并成功调用 SpinelOS 已有 `sync-desktop` 动作；该动作重新加载应用目录和运行窗口对应的 Dock 项。下一次 Alt+Tab 也会重新读取目录。没有修改或重启 SpinelOS shell，也没有混入另一个仓库的本地修改。
+- 宿主 GTK 查询确认新图标路径包含新名称，像素资源与 Git 分支图标一致；Gio 确认菜单可见，解析后的 Exec 正确。临时用户目录中的安装验证覆盖空格、引号、美元和反斜杠路径，并核对安装二进制完整性；bash -n 与格式／空白检查通过。
+- 原生 UI 截图／按键接口不可用，视觉结果由用户在本机确认：更新图标名并刷新后，Dock 和 Alt+Tab 两处均已显示新的 Git 分支图标。

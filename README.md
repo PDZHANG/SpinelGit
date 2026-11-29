@@ -66,6 +66,8 @@ The `releases/` directory contains the native executable, a `.tar.gz` archive, a
 
 Packaged builds run without pnpm, Cargo, or a development server. See the [Linux guide](docs/development.md) for dependency details and troubleshooting.
 
+To install the native build for your user and add an application-menu entry, run `pnpm install:linux` after packaging. Updates replace the executable and refresh desktop icons.
+
 ## Your first commit
 
 1. Choose **Open repository** and select an existing local Git repository.
