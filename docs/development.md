@@ -106,6 +106,8 @@ host-spawn -no-pty -cwd /home/allen/Code/SpinelGit bash -lc \
 
 本机用户安装位于 `~/.local/opt/spinelgit/spinel-git`，构建信息保存在同目录。应用菜单入口为 `~/.local/share/applications/dev.spinel.git.desktop`，图标安装到用户 hicolor 主题的 32 / 64 / 128 / 256 / 512px 和 scalable 目录。菜单启动命令使用安装后的绝对路径，不依赖项目目录、shell PATH 或开发服务器。应用菜单搜索 **SpinelGit** 即可启动；后续更新替换二进制与图标、刷新缓存，并保留相同入口。
 
+Wayland 下的 Dock 和 Alt+Tab 通过窗口应用 ID 关联菜单资源。Tauri 已启用 `app.enableGTKAppId`，使用 `dev.spinel.git`；不要只更换菜单图标或依赖 X11 的 `StartupWMClass`。替换安装后需要关闭旧窗口并重新启动，已存在窗口不会自动变更其应用 ID。参见 [Tauri GTK 应用 ID 配置](https://v2.tauri.app/reference/config/#enablegtkappid)。
+
 ## 已知限制
 
 - 用户已确认 Arch 本机正常启动；本轮写入流程由核心仓库测试与前端模拟网关测试覆盖，原生 UI 自动点击不可用。

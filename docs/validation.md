@@ -150,3 +150,12 @@ Fetch / Pull 合并为一个随已知远程状态切换的按钮，移除独立�
 - Tauri CLI 从统一 SVG 生成 PNG / ICO / ICNS；检查 32 / 64 / 128 / 256 / 512px PNG 尺寸、8 位 RGBA 和透明背景格式。浏览器实际检查应用栏在浅／深主题下的渲染，并恢复原主题；前端 24 项测试通过。
 - 原生 Release 与 AppImage 重新构建，交付文件重新生成 SHA256；本机用户安装同步更新可执行文件、五种尺寸 PNG 与 scalable SVG，刷新桌面和 hicolor 缓存。既有窗口不被强制关闭，重新启动应用后使用新的内嵌资源。
 - 本轮仅修改品牌资产与显示复用，Git 核心沿用上一轮 51 项测试结果；不将浏览器渲染或图标文件检查描述为原生 Dock 点击验收。
+
+## Wayland Dock / Alt+Tab 窗口关联（2026-11-29）
+
+用户反馈菜单显示新图标而 Dock / Alt+Tab 仍是立方体后，进一步核对正在运行的安装程序与磁盘 SHA256 一致，编译时内嵌的 32px RGBA 也与新 PNG 完全一致。原先仅验证资源不足以证明窗口归属正确；配置未开启 GTK 应用 ID，而 `spinel-git` 图标名在宿主主题中不存在，`dev.spinel.git` 则能正确找到新 PNG。
+
+- 开启 Tauri `app.enableGTKAppId`，将 GTK 窗口身份与 `dev.spinel.git.desktop` 对应；构建脚本增加 icons 目录依赖，确保只改图标时也重新生成内嵌资源。
+- Arch / SpinelOS 宿主完成新的前端类型检查、生产构建、Tauri Release 和 AppImage；Prettier、Rust fmt 和 git diff --check 通过。仅调整原生配置与构建依赖，前端及 Git 核心沿用此前 24 / 51 项结果。
+- 在独立会话总线、临时 XDG 目录和无屏幕 Broadway GTK 后端启动实际 Release 二进制，确认其注册 `dev.spinel.git` 并持续运行；测试结束只终止自行创建的进程，不关闭用户应用或操作仓库。隔离环境产生预期的 OpenGL / AT-SPI / portal 警告，应用身份检查通过。
+- 重新整理交付文件并更新本机用户安装与图标缓存。该验证证明原生应用 ID 已生效，不等同于直接操作用户桌面检查 Dock / Alt+Tab；现有旧窗口需完全退出后重开。
