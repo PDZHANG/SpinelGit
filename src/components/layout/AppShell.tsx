@@ -1,4 +1,4 @@
-import { CircleHelp, GitBranch, LoaderCircle, Moon, Settings2, Sun } from 'lucide-react';
+import { CircleHelp, LoaderCircle, Moon, Settings2, Sun, UserRound } from 'lucide-react';
 import { Badge, IconButton } from '../ui';
 import type { RepositorySnapshot } from '../../domain/git';
 
@@ -43,30 +43,37 @@ export function StatusBar({
   repository,
   loading,
   demo,
+  onConfigureAuthor,
+  busy,
 }: {
   repository: RepositorySnapshot | null;
   loading: boolean;
   demo: boolean;
+  onConfigureAuthor: () => void;
+  busy: boolean;
 }) {
   return (
     <footer className="status-bar">
       <div>
-        <span className={`connection-dot ${loading ? 'is-loading' : ''}`} />
-        {loading ? (
-          <>
-            <LoaderCircle size={12} className="spinning" /> Refreshing repository
-          </>
-        ) : demo ? (
-          'Demo data · no repository is modified'
-        ) : (
-          'Local workspace'
-        )}
         {repository && (
-          <>
-            <span className="footer-separator">|</span>
-            <GitBranch size={12} />
-            <span>{repository.branch}</span>
-          </>
+          <button
+            className="commit-author"
+            disabled={busy}
+            onClick={onConfigureAuthor}
+            title={
+              demo
+                ? 'Demo author · no repository is modified'
+                : `${repository.authorName || 'Set commit author'}${repository.authorEmail ? ` <${repository.authorEmail}>` : ''} · Repository preferences`
+            }
+            aria-label={
+              repository.authorName
+                ? `Commit author: ${repository.authorName}`
+                : 'Set commit author'
+            }
+          >
+            {loading ? <LoaderCircle size={12} className="spinning" /> : <UserRound size={12} />}
+            <span>{repository.authorName || 'Set commit author'}</span>
+          </button>
         )}
       </div>
       <div>

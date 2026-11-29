@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 use spinel_git_core::{
-    Branch, BranchOutcome, ChangedFile, Commit, CommitRequest, CreateBranchRequest,
+    Branch, BranchOutcome, ChangedFile, Commit, CommitRequest, CreateBranchRequest, HistoryPage,
     OperationContext, PullRequest, PullTarget, PushTarget, Repository, Snapshot,
     SwitchBranchRequest,
 };
@@ -64,7 +64,6 @@ pub struct SnapshotDto {
     branch: String,
     branches: Vec<BranchDto>,
     files: Vec<FileDto>,
-    commits: Vec<CommitDto>,
     upstream: Option<String>,
     pull_target: Option<PullTargetDto>,
     pull_unavailable_reason: Option<String>,
@@ -85,7 +84,6 @@ impl From<Snapshot> for SnapshotDto {
             branch: repo.branch,
             branches: repo.branches.into_iter().map(Into::into).collect(),
             files: repo.files.into_iter().map(Into::into).collect(),
-            commits: repo.commits.into_iter().map(Into::into).collect(),
             upstream: repo.upstream,
             pull_target: repo.pull_target.map(Into::into),
             pull_unavailable_reason: repo.pull_unavailable_reason,
@@ -163,6 +161,36 @@ pub async fn repository_snapshot(path: String) -> Result<SnapshotDto, String> {
     .await
     .map_err(|error| error.to_string())?
 }
+#[tauri::command]
+pub async fn history_page(
+    root: String,
+    head: String,
+    offset: u64,
+) -> Result<HistoryPageDto, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        Repository::open(&root)?
+            .history(&head, offset)
+            .map(Into::into)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HistoryPageDto {
+    commits: Vec<CommitDto>,
+    next_offset: Option<u64>,
+}
+impl From<HistoryPage> for HistoryPageDto {
+    fn from(page: HistoryPage) -> Self {
+        Self {
+            commits: page.commits.into_iter().map(Into::into).collect(),
+            next_offset: page.next_offset,
+        }
+    }
+}
+
 #[tauri::command]
 pub async fn file_diff(
     root: String,

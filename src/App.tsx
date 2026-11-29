@@ -4,12 +4,10 @@ import {
   Command,
   FolderGit2,
   FolderOpen,
-  GitCommitHorizontal,
   History,
   Info,
   LoaderCircle,
   Moon,
-  Sparkles,
   Sun,
   X,
 } from 'lucide-react';
@@ -27,6 +25,8 @@ import { AppHeader, StatusBar } from './components/layout/AppShell';
 import { RepositoryToolbar } from './components/repository/RepositoryToolbar';
 import { PullFeedback } from './components/repository/PullFeedback';
 import { IdentityForm } from './components/repository/IdentityForm';
+import { useHistory } from './hooks/useHistory';
+import { HistoryList } from './components/repository/HistoryList';
 import { useCommitDraft } from './hooks/useCommitDraft';
 import { useGitOperation } from './hooks/useGitOperation';
 import type {
@@ -76,14 +76,15 @@ export default function App() {
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const allFiles = repository?.files;
   const selectionRoot = useRef<string>(undefined);
-  const commit = repository?.commits.find((item) => item.id === selectedCommit);
-  const historic = useCommitFiles(repository?.root, tab === 'history' ? selectedCommit : undefined);
+  const history = useHistory(repository?.root, repository?.head, tab === 'history');
+  const commit = history.commits.find((item) => item.id === selectedCommit);
+  const historic = useCommitFiles(repository?.root, tab === 'history' ? commit?.id : undefined);
   const files = tab === 'changes' ? (repository?.files ?? []) : historic.files;
   const selected = files.find((file) => file.path === selectedFile) ?? files[0];
   const diff = useFileDiff(
     repository?.root,
     selected?.path,
-    tab === 'history' ? selectedCommit : undefined,
+    tab === 'history' ? commit?.id : undefined,
     repository?.stateToken,
     tab === 'changes' ? scope : 'all',
   );
@@ -111,8 +112,8 @@ export default function App() {
     selectionRoot.current = repository?.root;
   }, [allFiles, repository?.root]);
   useEffect(() => {
-    setSelectedCommit(repository?.commits[0]?.id);
-  }, [repository?.root, repository?.commits[0]?.id]);
+    setSelectedCommit(history.commits[0]?.id);
+  }, [repository?.root, repository?.head, history.commits[0]?.id]);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (document.querySelector('dialog[open]')) return;
@@ -137,14 +138,18 @@ export default function App() {
     return () => document.removeEventListener('keydown', onKey);
   }, [refresh, operation.busy]);
 
+  const identityReason =
+    git.mode === 'desktop' && (!repository?.authorName || !repository.authorEmail)
+      ? 'Set your commit author in Preferences.'
+      : '';
   const blockedReason =
     repository?.operationState ||
     (repository?.files.some((file) => file.status === 'conflicted')
       ? 'Resolve conflicts before committing.'
       : repository?.branch.startsWith('Detached ·')
         ? 'Switch to a branch before committing.'
-        : git.mode === 'desktop' && (!repository?.authorName || !repository.authorEmail)
-          ? 'Set your commit author in Preferences.'
+        : identityReason
+          ? identityReason
           : loading
             ? 'Refreshing repository…'
             : '');
@@ -437,33 +442,28 @@ export default function App() {
                   <div className="history-heading">
                     <History size={14} />
                     <span>Recent commits</span>
-                    <Badge>{repository.commits.length}</Badge>
+                    <span title="Loaded commits">
+                      <Badge>
+                        {history.commits.length}
+                        {history.hasMore ? '+' : ''}
+                      </Badge>
+                    </span>
                   </div>
-                  <div className="commit-list">
-                    {repository.commits.map((item) => (
-                      <button
-                        key={item.id}
-                        className={`commit-item ${selectedCommit === item.id ? 'is-active' : ''}`}
-                        onClick={() => {
-                          setSelectedCommit(item.id);
-                          setSelectedFile(undefined);
-                        }}
-                      >
-                        <span className="commit-timeline">
-                          <GitCommitHorizontal size={17} />
-                        </span>
-                        <span>
-                          <strong>{item.summary}</strong>
-                          <small>
-                            {item.author} <span>· {item.id.slice(0, 7)}</span>
-                          </small>
-                        </span>
-                      </button>
-                    ))}
-                    {!repository.commits.length && (
-                      <p className="list-empty">Your first commit starts the story.</p>
-                    )}
-                  </div>
+                  <HistoryList
+                    key={`${repository.root}:${repository.head}`}
+                    commits={history.commits}
+                    selected={selectedCommit}
+                    onSelect={(id) => {
+                      setSelectedCommit(id);
+                      setSelectedFile(undefined);
+                    }}
+                    loading={history.loading}
+                    error={history.error}
+                    hasMore={history.hasMore}
+                    onLoadMore={() => {
+                      void history.loadMore();
+                    }}
+                  />
                   <div className="history-file-label">FILES IN THIS COMMIT</div>
                   {historic.error ? (
                     <p className="inline-error" role="alert">
@@ -500,19 +500,9 @@ export default function App() {
                 demo={git.mode === 'demo'}
                 busy={operation.busy}
                 blockedReason={blockedReason}
-                authorName={repository.authorName}
-                onConfigureAuthor={() => setDialog('settings')}
+                blockedMessage={blockedReason === identityReason ? '' : blockedReason}
               />
-            ) : (
-              <div className="history-tip">
-                <Sparkles size={15} />
-                <span>
-                  Every commit tells a story.
-                  <br />
-                  Take a look at yours.
-                </span>
-              </div>
-            )}
+            ) : null}
           </aside>
           <div className="content-panel">
             <div className="content-heading">
@@ -565,7 +555,13 @@ export default function App() {
         </main>
       )}
 
-      <StatusBar repository={repository} loading={loading} demo={git.mode === 'demo'} />
+      <StatusBar
+        repository={repository}
+        loading={loading}
+        demo={git.mode === 'demo'}
+        onConfigureAuthor={() => setDialog('settings')}
+        busy={operation.busy}
+      />
 
       {notice && (
         <div className="toast" role="status">

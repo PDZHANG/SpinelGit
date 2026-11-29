@@ -30,6 +30,11 @@ export interface Commit {
   timestamp: number;
 }
 
+export interface HistoryPage {
+  commits: Commit[];
+  nextOffset: number | null;
+}
+
 export interface Branch {
   name: string;
   reference: string;
@@ -88,7 +93,6 @@ export interface RepositorySnapshot {
   branch: string;
   branches: Branch[];
   files: ChangedFile[];
-  commits: Commit[];
   upstream: string | null;
   pullTarget: PullTarget | null;
   pullUnavailableReason: string | null;
@@ -105,6 +109,7 @@ export interface RepositorySnapshot {
 export interface GitGateway {
   readonly mode: 'desktop' | 'demo';
   snapshot(path: string): Promise<RepositorySnapshot>;
+  history(root: string, head: string, offset: number): Promise<HistoryPage>;
   diff(root: string, path: string, commit?: string, scope?: DiffScope): Promise<string>;
   commitFiles(root: string, commit: string): Promise<ChangedFile[]>;
   commit(root: string, request: CommitRequest, operationId: string): Promise<CommitOutcome>;

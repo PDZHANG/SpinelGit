@@ -7,6 +7,7 @@ pub fn run() {
         .manage(commands::Tasks::default())
         .invoke_handler(tauri::generate_handler![
             commands::repository_snapshot,
+            commands::history_page,
             commands::file_diff,
             commands::commit_files,
             commands::create_commit,

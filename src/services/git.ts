@@ -4,6 +4,7 @@ import type {
   ChangedFile,
   CommitOutcome,
   GitGateway,
+  HistoryPage,
   RepositorySnapshot,
   PullOutcome,
 } from '../domain/git';
@@ -12,6 +13,7 @@ import { demoGateway } from './demo';
 const desktopGateway: GitGateway = {
   mode: 'desktop',
   snapshot: (path) => invoke<RepositorySnapshot>('repository_snapshot', { path }),
+  history: (root, head, offset) => invoke<HistoryPage>('history_page', { root, head, offset }),
   diff: (root, path, commit, scope = 'all') =>
     invoke<string>('file_diff', { root, path, commit: commit ?? null, scope }),
   commitFiles: (root, commit) => invoke<ChangedFile[]>('commit_files', { root, commit }),

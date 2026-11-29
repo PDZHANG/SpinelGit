@@ -34,6 +34,7 @@ hooks + domain/GitGateway
 | 命令                  | 参数                                                       | 返回                           |
 | --------------------- | ---------------------------------------------------------- | ------------------------------ |
 | `repository_snapshot` | `path: string`，绝对目录                                   | `RepositorySnapshot`           |
+| `history_page`        | `root, head: string, offset: u64`                          | `HistoryPage`                  |
 | `file_diff`           | `root, path, commit?: string, scope?: all/staged/unstaged` | unified patch 或明确的预览提示 |
 | `commit_files`        | `root, commit: string`                                     | `ChangedFile[]`                |
 
@@ -58,7 +59,7 @@ hooks + domain/GitGateway
 - `status --porcelain=v1 -z --untracked-files=all`；NUL 分隔正确处理空格、中文和换行文件名。重命名跳过对应旧路径字段。
 - 分支使用 symbolic-ref，detached HEAD 显示短哈希；没有 HEAD 的空仓库是有效工作区。
 - 分支元数据用 `for-each-ref` 的 NUL 字段协议读取完整 ref、OID、upstream、worktree 路径和符号引用；列出 local / remote，排除 origin/HEAD 等别名。空仓库显式列出当前未诞生分支，不伪造提交。
-- log 读取当前分支最近 60 条，字段与记录用 NUL 分隔。下一阶段加入 cursor 分页。
+- 仓库快照不包含提交历史；进入 History 时单独请求 `history_page`。每批固定读取 60 条元数据，多取 1 条判断是否还有下一页，字段与记录使用 NUL 分隔；不为显示总数扫描全部历史。
 - Changes 默认显示 **HEAD 到工作目录的整体差异**；scope=staged 使用 cached Diff，scope=unstaged 比较 index 与工作区。文件级提交始终包含所选文件当前全部改动，与选取的 Diff 查看范围无关。
 - 历史按第一父提交比较，根提交使用空树语义。历史重命名暂以增加／删除呈现。
 - 禁用 external diff 与 textconv；关闭可选锁与终端认证输入。
@@ -70,6 +71,10 @@ hooks + domain/GitGateway
 Tauri command 使用 `spawn_blocking`，不阻塞桌面事件循环。前端 effect 忽略过期响应，避免快速切换文件或仓库时旧结果覆盖新视图。刷新由手动按钮、Ctrl R、任务完成，以及文档真正从隐藏恢复可见触发；不监听窗口 focus 或 resize，避免窗口管理器拖动／缩放产生的焦点事件引起重复加载。Diff 依赖仓库 stateToken，而非快照对象引用；内容状态未变时刷新保留当前 Diff 与滚动位置。
 
 选中文件、勾选集合、草稿属于界面状态。当前主题和上次仓库使用 WebView localStorage。提交草稿按仓库路径独立持久化，失败／取消保留，确认提交成功后清空。未来最近仓库／偏好迁移至应用配置目录的 JSON；无需数据库。不得在配置中记录 token 或私钥。
+
+History 按三步加载：分页提交元数据 → 选中提交的文件列表 → 选中文件的 Diff。分页固定在开始浏览时的完整 HEAD OID，以 `--skip` 偏移继续，避免新提交使分页重复或漏项；仓库或 HEAD 改变后重置，过期异步响应丢弃。相同 HEAD 的普通刷新和页签切换复用已读元数据；失败保留已有页面，可重试同一偏移。
+
+提交列表使用 58px 固定行高和少量 overscan，只渲染可见行；到达底部自动续载，也保留显式加载按钮及方向键 / Home / End 导航。已读取元数据占用与已浏览条数相关，DOM 数量与视口相关。`--skip` 深页仍需遍历之前的提交，并非持久 rev-walk 游标或恒定时间查询；百万级历史及长期浏览缓存上限仍需专项验证，不能将输出有上限描述成遍历成本有上限。
 
 ## 原生窗口与权限
 

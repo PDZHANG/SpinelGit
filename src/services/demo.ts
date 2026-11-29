@@ -1,4 +1,31 @@
-import type { GitGateway, RepositorySnapshot } from '../domain/git';
+import type { Commit, GitGateway, RepositorySnapshot } from '../domain/git';
+
+export const demoCommits: Commit[] = [
+  {
+    id: 'd4e8f2a12bcae159574a2c2ba0d1c62b988abbcc',
+    summary: 'Add a little more room to breathe',
+    author: 'Alex Chen',
+    timestamp: 1795919400,
+  },
+  {
+    id: 'a72c09e12bcae159574a2c2ba0d1c62b988abbcc',
+    summary: 'Introduce shared design tokens',
+    author: 'Alex Chen',
+    timestamp: 1795915800,
+  },
+  {
+    id: 'b31f6d412bcae159574a2c2ba0d1c62b988abbcc',
+    summary: 'Build the repository workspace',
+    author: 'Sam Rivera',
+    timestamp: 1795840200,
+  },
+  {
+    id: 'e82a03112bcae159574a2c2ba0d1c62b988abbcc',
+    summary: 'Set up the Tauri application',
+    author: 'Alex Chen',
+    timestamp: 1795753800,
+  },
+];
 
 export const demoRepository: RepositorySnapshot = {
   root: '~/Projects/spinel-git',
@@ -28,32 +55,6 @@ export const demoRepository: RepositorySnapshot = {
     { path: 'src/lib/git.ts', status: 'modified', staged: false },
     { path: 'src/assets/logo-old.svg', status: 'deleted', staged: false },
     { path: 'README.md', status: 'modified', staged: false },
-  ],
-  commits: [
-    {
-      id: 'd4e8f2a12bcae159574a2c2ba0d1c62b988abbcc',
-      summary: 'Add a little more room to breathe',
-      author: 'Alex Chen',
-      timestamp: 1795919400,
-    },
-    {
-      id: 'a72c09e12bcae159574a2c2ba0d1c62b988abbcc',
-      summary: 'Introduce shared design tokens',
-      author: 'Alex Chen',
-      timestamp: 1795915800,
-    },
-    {
-      id: 'b31f6d412bcae159574a2c2ba0d1c62b988abbcc',
-      summary: 'Build the repository workspace',
-      author: 'Sam Rivera',
-      timestamp: 1795840200,
-    },
-    {
-      id: 'e82a03112bcae159574a2c2ba0d1c62b988abbcc',
-      summary: 'Set up the Tauri application',
-      author: 'Alex Chen',
-      timestamp: 1795753800,
-    },
   ],
   upstream: 'origin/feature/workspace',
   pullTarget: {
@@ -133,6 +134,13 @@ const patches: Record<string, string> = {
 
 export const demoGateway: GitGateway = {
   mode: 'demo',
+  async history(_root, _head, offset) {
+    const commits = demoCommits.slice(offset, offset + 60);
+    return {
+      commits: structuredClone(commits),
+      nextOffset: offset + 60 < demoCommits.length ? offset + 60 : null,
+    };
+  },
   async snapshot() {
     return structuredClone(demoRepository);
   },

@@ -1,5 +1,7 @@
 //! Framework-independent Git operations. Commands never invoke a shell.
 mod branch;
+mod history;
+pub use history::{HISTORY_PAGE_SIZE, HistoryPage};
 mod process;
 mod pull;
 pub use pull::{PullOutcome, PullRequest, PullTarget};
@@ -66,7 +68,6 @@ pub struct Snapshot {
     pub branch: String,
     pub branches: Vec<Branch>,
     pub files: Vec<ChangedFile>,
-    pub commits: Vec<Commit>,
     pub upstream: Option<String>,
     pub pull_target: Option<PullTarget>,
     pub pull_unavailable_reason: Option<String>,
@@ -195,28 +196,6 @@ impl Repository {
                     .map(|id| format!("Detached · {}", id.trim()))
             })?;
         let branches = self.branches()?;
-        let mut commits = Vec::new();
-        if self.has_head() {
-            let log = git(
-                &self.root,
-                &[
-                    "log",
-                    "-60",
-                    "--format=%H%x00%s%x00%an%x00%at",
-                    "-z",
-                    "HEAD",
-                ],
-            )?;
-            let fields: Vec<&str> = log.split('\0').collect();
-            for chunk in fields.as_chunks::<4>().0 {
-                commits.push(Commit {
-                    id: chunk[0].into(),
-                    summary: chunk[1].into(),
-                    author: chunk[2].into(),
-                    timestamp: chunk[3].parse().unwrap_or(0),
-                });
-            }
-        }
         let upstream = git(
             &self.root,
             &[
@@ -285,7 +264,6 @@ impl Repository {
             author_name,
             author_email,
             remotes,
-            commits,
             upstream,
             pull_target,
             pull_unavailable_reason,
@@ -554,7 +532,7 @@ mod tests {
         let repo = f.repo();
         let snapshot = repo.snapshot().unwrap();
         assert_eq!(snapshot.branch, "main");
-        assert!(snapshot.commits.is_empty());
+        assert!(snapshot.head.is_none());
         assert_eq!(snapshot.files[0].status, FileStatus::Untracked);
         assert!(
             repo.diff("[draft] 中文.txt", None)
@@ -575,9 +553,10 @@ mod tests {
         let before = f.run(&["diff", "--cached"]);
         let repo = f.repo();
         let snapshot = repo.snapshot().unwrap();
-        assert_eq!(snapshot.commits.len(), 1);
-        assert_eq!(snapshot.commits[0].id, oid);
-        assert_eq!(snapshot.commits[0].summary, "Initial commit");
+        let history = repo.history(&oid, 0).unwrap();
+        assert_eq!(history.commits.len(), 1);
+        assert_eq!(history.commits[0].id, oid);
+        assert_eq!(history.commits[0].summary, "Initial commit");
         assert!(snapshot.files[0].staged);
         assert!(repo.diff("hello.txt", None).unwrap().contains("+working"));
         assert!(
@@ -657,15 +636,16 @@ mod tests {
         ]);
         let repo = f.repo();
         let snapshot = repo.snapshot().unwrap();
-        assert_eq!(snapshot.commits.len(), 4);
+        let history = repo.history(snapshot.head.as_deref().unwrap(), 0).unwrap();
+        assert_eq!(history.commits.len(), 4);
         assert!(
-            snapshot
+            history
                 .commits
                 .iter()
                 .all(|commit| commit.id.len() == 40 && commit.timestamp > 0)
         );
-        assert_eq!(snapshot.commits[0].summary, "Merge feature");
-        let oid = &snapshot.commits[0].id;
+        assert_eq!(history.commits[0].summary, "Merge feature");
+        let oid = &history.commits[0].id;
         let files = repo.commit_files(oid).unwrap();
         assert_eq!(files.len(), 1);
         assert_eq!(files[0].path, "feature.txt");

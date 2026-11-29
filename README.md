@@ -23,7 +23,7 @@ SpinelGit brings a GitHub Desktop-inspired workflow to Linux: review changes, wr
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Review changes  | Filter files, inspect staged, unstaged, or combined changes, and switch between unified and split diffs.                                               |
 | Make commits    | Select files, write a summary and description, and keep a separate draft for each repository. Configure the repository author in Preferences.          |
-| Explore history | Browse recent commits, changed files, and historical diffs.                                                                                            |
+| Explore history | Load commits in batches as you browse, with a virtualized list and on-demand commit files and diffs.                                                   |
 | Manage branches | Search local and remote branches, create a branch from a chosen base, and switch with checks for local changes and other worktrees.                    |
 | Sync remotes    | Fetch updates, pull the current upstream with fast-forward only, push new commits, or publish a branch. Fetch and Pull share one context-aware button. |
 | Make it yours   | Choose light or dark mode and return to your last opened repository.                                                                                   |

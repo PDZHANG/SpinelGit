@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import type { RepositorySnapshot } from './domain/git';
+import type { Commit, HistoryPage, RepositorySnapshot } from './domain/git';
 import App from './App';
+import { HistoryList } from './components/repository/HistoryList';
 
 const gateway = vi.hoisted(() => ({
   mode: 'desktop' as const,
   snapshot: vi.fn(),
+  history: vi.fn(),
   diff: vi.fn(),
   commitFiles: vi.fn(),
   commit: vi.fn(),
@@ -50,7 +52,6 @@ const initial: RepositorySnapshot = {
       worktreeStatus: ' ',
     },
   ],
-  commits: [],
   upstream: null,
   pullTarget: null,
   pullUnavailableReason: 'No upstream configured. Publish this branch before pulling.',
@@ -79,6 +80,7 @@ beforeEach(() => {
   localStorage.clear();
   localStorage.setItem('spinel.repository', initial.root);
   gateway.snapshot.mockResolvedValue(structuredClone(initial));
+  gateway.history.mockResolvedValue({ commits: [], nextOffset: null });
   gateway.diff.mockResolvedValue('@@ -1 +1 @@\n-old\n+new\n');
   gateway.commitFiles.mockResolvedValue([]);
 });
@@ -812,5 +814,151 @@ describe('sync controls and stable refresh', () => {
     expect(
       (screen.getByRole('button', { name: 'Publish branch' }) as HTMLButtonElement).disabled,
     ).toBe(true);
+  });
+});
+
+describe('author footer and lazy history', () => {
+  const commits: Commit[] = Array.from({ length: 61 }, (_, index) => ({
+    id: (index + 1).toString(16).padStart(40, '0'),
+    summary: `History commit ${index + 1}`,
+    author: 'History Author',
+    timestamp: 1700000000 + index,
+  }));
+  it('shows only the current author in the footer and offers one setup entry when missing', async () => {
+    await workspace();
+    const author = screen.getByRole('button', { name: 'Commit author: Test Author' });
+    expect(author.textContent).toBe('Test Author');
+    expect(screen.queryByText('Your next commit')).toBeNull();
+    expect(screen.queryByText('Selected files include staged + unstaged changes.')).toBeNull();
+    expect(screen.queryByText('Local workspace')).toBeNull();
+    gateway.snapshot.mockResolvedValue({ ...initial, authorName: '', authorEmail: '' });
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh repository (Ctrl R)' }));
+    const setup = await screen.findByRole('button', { name: 'Set commit author' });
+    expect(screen.queryByText('Set your commit author in Preferences.')).toBeNull();
+    fireEvent.click(setup);
+    expect(await screen.findByRole('dialog', { name: 'Make yourself at home' })).toBeTruthy();
+  });
+
+  it('loads history on demand, retains it across tabs, and loads only selected commit files and diff', async () => {
+    gateway.history.mockResolvedValue({ commits: commits.slice(0, 60), nextOffset: 60 });
+    gateway.commitFiles.mockResolvedValue([
+      { path: 'historic.txt', status: 'modified', staged: false },
+    ]);
+    await workspace();
+    expect(gateway.history).not.toHaveBeenCalled();
+    expect(gateway.commitFiles).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('tab', { name: 'History' }));
+    await screen.findByRole('option', { name: /^History commit 1,/ });
+    await waitFor(() =>
+      expect(gateway.commitFiles).toHaveBeenCalledWith(initial.root, commits[0].id),
+    );
+    expect(gateway.history).toHaveBeenCalledWith(initial.root, initial.head, 0);
+    expect(gateway.history).toHaveBeenCalledTimes(1);
+    expect(
+      screen.getAllByRole('option').filter((option) => option.id.startsWith('commit-')).length,
+    ).toBeLessThan(20);
+    fireEvent.click(screen.getByRole('option', { name: /^History commit 2,/ }));
+    await waitFor(() =>
+      expect(gateway.diff).toHaveBeenCalledWith(initial.root, 'historic.txt', commits[1].id, 'all'),
+    );
+    gateway.history.mockResolvedValue({ commits: commits.slice(60), nextOffset: null });
+    fireEvent.click(screen.getByRole('button', { name: 'Load older commits' }));
+    await screen.findByText('End of history');
+    expect(gateway.history).toHaveBeenLastCalledWith(initial.root, initial.head, 60);
+    expect(
+      screen.getByRole('option', { name: /^History commit 2,/ }).getAttribute('aria-selected'),
+    ).toBe('true');
+    fireEvent.click(screen.getByRole('tab', { name: /Changes/ }));
+    fireEvent.click(screen.getByRole('tab', { name: 'History' }));
+    await screen.findByRole('option', { name: /^History commit 2,/ });
+    expect(gateway.history).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh repository (Ctrl R)' }));
+    await waitFor(() => expect(gateway.snapshot).toHaveBeenCalledTimes(2));
+    expect(gateway.history).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps loaded commits after a page error and retries the same offset', async () => {
+    gateway.history
+      .mockResolvedValueOnce({ commits: commits.slice(0, 60), nextOffset: 60 })
+      .mockRejectedValueOnce(new Error('History read timed out'))
+      .mockResolvedValueOnce({ commits: commits.slice(60), nextOffset: null });
+    await workspace();
+    fireEvent.click(screen.getByRole('tab', { name: 'History' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Load older commits' }));
+    await screen.findByText('Error: History read timed out');
+    expect(screen.getByRole('option', { name: /^History commit 1,/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry history' }));
+    await screen.findByText('End of history');
+    expect(gateway.history.mock.calls.map((call) => call[2])).toEqual([0, 60, 60]);
+  });
+
+  it('drops an old page response after HEAD changes', async () => {
+    let resolveOld!: (page: HistoryPage) => void;
+    gateway.history
+      .mockImplementationOnce(
+        () =>
+          new Promise<HistoryPage>((resolve) => {
+            resolveOld = resolve;
+          }),
+      )
+      .mockResolvedValue({ commits: [commits[60]], nextOffset: null });
+    await workspace();
+    fireEvent.click(screen.getByRole('tab', { name: 'History' }));
+    await waitFor(() => expect(gateway.history).toHaveBeenCalledTimes(1));
+    const nextHead = 'c'.repeat(40);
+    gateway.snapshot.mockResolvedValue({ ...initial, head: nextHead });
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh repository (Ctrl R)' }));
+    await screen.findByRole('option', { name: /^History commit 61,/ });
+    resolveOld({ commits: commits.slice(0, 60), nextOffset: 60 });
+    await waitFor(() =>
+      expect(gateway.history).toHaveBeenLastCalledWith(initial.root, nextHead, 0),
+    );
+    expect(screen.queryByRole('option', { name: /^History commit 1,/ })).toBeNull();
+    expect(screen.getByRole('option', { name: /^History commit 61,/ })).toBeTruthy();
+  });
+
+  it('avoids requests for unborn history and retries an initial error only on request', async () => {
+    gateway.snapshot.mockResolvedValue({ ...initial, head: null });
+    await workspace();
+    fireEvent.click(screen.getByRole('tab', { name: 'History' }));
+    await screen.findByText('Your first commit starts the story.');
+    expect(gateway.history).not.toHaveBeenCalled();
+    gateway.history
+      .mockRejectedValueOnce(new Error('Cannot read commit graph'))
+      .mockResolvedValue({ commits: [commits[0]], nextOffset: null });
+    gateway.snapshot.mockResolvedValue(initial);
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh repository (Ctrl R)' }));
+    await screen.findByText('Error: Cannot read commit graph');
+    expect(gateway.history).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Retry history' }));
+    await screen.findByRole('option', { name: /^History commit 1,/ });
+    expect(gateway.history).toHaveBeenCalledTimes(2);
+  });
+
+  it('renders a small visible window for 10,000 loaded commits and supports keyboard navigation', async () => {
+    const many = Array.from({ length: 10000 }, (_, index) => ({
+      ...commits[0],
+      id: index.toString(16).padStart(40, '0'),
+      summary: `Large history ${index}`,
+    }));
+    const onSelect = vi.fn();
+    render(
+      <HistoryList
+        commits={many}
+        selected={many[0].id}
+        onSelect={onSelect}
+        loading={false}
+        error=""
+        hasMore={false}
+        onLoadMore={vi.fn()}
+      />,
+    );
+    const list = screen.getByRole('listbox', { name: 'Commit history' });
+    expect(screen.getAllByRole('option').length).toBeLessThan(20);
+    fireEvent.scroll(list, { target: { scrollTop: 58000 } });
+    expect(screen.getAllByRole('option').length).toBeLessThan(20);
+    expect(screen.getByRole('option', { name: /^Large history 1000,/ })).toBeTruthy();
+    fireEvent.keyDown(list, { key: 'End' });
+    expect(onSelect).toHaveBeenLastCalledWith(many[9999].id);
   });
 });

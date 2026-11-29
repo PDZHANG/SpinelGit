@@ -331,27 +331,6 @@ summary > svg:last-child {
   border-top: 1px solid var(--border);
   padding: 12px;
 }
-.composer-label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
-  color: var(--text-secondary);
-  font-size: var(--font-size-sm);
-}
-.avatar {
-  display: inline-flex;
-  width: 20px;
-  height: 20px;
-  align-items: center;
-  justify-content: center;
-  background: var(--accent-soft);
-  color: var(--accent-text);
-  border-radius: 50%;
-  margin-left: auto;
-  font-size: var(--font-size-xs);
-  font-weight: 650;
-}
 .summary-input {
   height: 34px;
   font-weight: 500;
@@ -374,16 +353,6 @@ summary > svg:last-child {
 .commit-composer .button > span {
   flex: 1;
   text-align: left;
-}
-.composer-hint {
-  font-size: var(--font-size-xs);
-  text-align: center;
-  color: var(--text-muted);
-  margin: 6px 0 0;
-  line-height: 16px;
-}
-.composer-hint > span {
-  color: var(--text-secondary);
 }
 .content-panel {
   min-width: 0;
@@ -698,6 +667,26 @@ summary > svg:last-child {
   align-items: center;
   gap: 7px;
 }
+.commit-author {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border: 0;
+  padding: 2px 0;
+  background: none;
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  max-width: var(--sidebar-width);
+  cursor: pointer;
+}
+.commit-author span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.commit-author:hover {
+  color: var(--accent-text);
+}
 .connection-dot {
   height: 5px;
   width: 5px;
@@ -722,9 +711,32 @@ summary > svg:last-child {
 .history-heading .badge {
   margin-left: auto;
 }
+.history-heading > span:last-child {
+  margin-left: auto;
+}
+.history-content {
+  overflow: hidden;
+}
 .commit-list {
-  padding: 0 6px 6px;
+  padding: 0 6px;
   flex-shrink: 0;
+  height: clamp(174px, 35vh, 348px);
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.commit-list:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.history-page-status {
+  flex-shrink: 0;
+  padding: 3px 12px;
+  font-size: var(--font-size-xs);
+  color: var(--text-muted);
+}
+.history-page-status .button {
+  width: 100%;
+  min-height: 28px;
 }
 .commit-item {
   border: 0;
@@ -735,6 +747,7 @@ summary > svg:last-child {
   text-align: left;
   border-radius: var(--radius-md);
   padding: 8px;
+  cursor: pointer;
 }
 .commit-item:hover {
   background: var(--surface-muted);
@@ -750,12 +763,18 @@ summary > svg:last-child {
   font-size: var(--font-size-md);
   font-weight: 550;
   line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .commit-item small {
   display: block;
   font-size: var(--font-size-sm);
   color: var(--text-secondary);
   padding-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .commit-item small > span {
   color: var(--text-muted);

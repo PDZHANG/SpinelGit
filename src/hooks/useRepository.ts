@@ -112,12 +112,12 @@ export function useFileDiff(
 }
 
 export function useCommitFiles(root: string | undefined, commit: string | undefined) {
-  const [files, setFiles] = useState<ChangedFile[]>([]);
+  const [result, setResult] = useState<{ root: string; commit: string; files: ChangedFile[] }>();
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   useEffect(() => {
     let cancelled = false;
-    setFiles([]);
+    setResult(undefined);
     setError('');
     if (!root || !commit) {
       setLoading(false);
@@ -127,7 +127,7 @@ export function useCommitFiles(root: string | undefined, commit: string | undefi
     git
       .commitFiles(root, commit)
       .then((value) => {
-        if (!cancelled) setFiles(value);
+        if (!cancelled) setResult({ root, commit, files: value });
       })
       .catch((reason) => {
         if (!cancelled) setError(String(reason));
@@ -139,5 +139,6 @@ export function useCommitFiles(root: string | undefined, commit: string | undefi
       cancelled = true;
     };
   }, [root, commit]);
+  const files = result?.root === root && result?.commit === commit ? (result?.files ?? []) : [];
   return { files, error, loading };
 }
