@@ -21,12 +21,13 @@ SpinelGit brings a GitHub Desktop-inspired workflow to Linux: review changes, wr
 
 | Feature         | Details                                                                                                                                                |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Switch projects | Keep a searchable list of local repositories, switch from the toolbar, and return to the last project after restarting.                                |
 | Review changes  | Filter files, inspect staged, unstaged, or combined changes, and switch between unified and split diffs.                                               |
 | Make commits    | Select files, write a summary and description, and keep a separate draft for each repository. Configure the repository author in Preferences.          |
 | Explore history | Load commits in batches as you browse, with a virtualized list and on-demand commit files and diffs.                                                   |
 | Manage branches | Search local and remote branches, create a branch from a chosen base, and switch with checks for local changes and other worktrees.                    |
 | Sync remotes    | Fetch updates, pull the current upstream with fast-forward only, push new commits, or publish a branch. Fetch and Pull share one context-aware button. |
-| Make it yours   | Choose light or dark mode and return to your last opened repository.                                                                                   |
+| Make it yours   | Choose light or dark mode, with independent commit drafts and working selections for each repository.                                                  |
 
 Commits include **all current changes in each selected file**. Existing staged or partially staged changes in unselected files are preserved. Selecting files does not immediately stage them.
 
@@ -76,6 +77,8 @@ To install the native build for your user and add an application-menu entry, run
 4. Use **Fetch** to check the remote. When incoming commits are known, the same button becomes **Pull**. After handling incoming updates, use **Push** to send outgoing commits; a new branch uses **Publish branch**.
 
 Use **Current branch** to create or switch branches, **History** to review recent commits, and **Ctrl R** to refresh changes made by another tool.
+
+Open each project once with **Open repository**. After that, use **Current repository** to search by name or path and switch directly. The list and last project survive restarts; removing an entry only removes it from the list. Switching projects keeps commit drafts separate and restores each project's file selection, filter, and diff scope during the session.
 
 ## Browser preview
 

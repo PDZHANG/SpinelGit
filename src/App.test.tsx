@@ -962,3 +962,408 @@ describe('author footer and lazy history', () => {
     expect(onSelect).toHaveBeenLastCalledWith(many[9999].id);
   });
 });
+
+describe('multiple repository workflow', () => {
+  const other: RepositorySnapshot = {
+    ...initial,
+    root: '/tmp/other-project',
+    name: 'test-repository',
+    authorName: 'Other Author',
+    head: 'b'.repeat(40),
+    stateToken: 'other-review',
+    files: [initial.files[0], { path: 'b-only.ts', status: 'modified', staged: false }],
+  };
+  function catalog(entries = [initial, other], last = initial.root) {
+    localStorage.setItem(
+      'spinel.repositories',
+      JSON.stringify({
+        version: 1,
+        repositories: entries.map(({ root, name }) => ({ root, name })),
+      }),
+    );
+    localStorage.setItem('spinel.repository', last);
+  }
+  function menu() {
+    fireEvent.click(document.querySelector('.repository-picker summary')!);
+  }
+  function choose(repository: RepositorySnapshot) {
+    menu();
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: `Switch to repository ${repository.name} (${repository.root})`,
+      }),
+    );
+  }
+  function snapshots() {
+    gateway.snapshot.mockImplementation(async (path: string) =>
+      structuredClone(path === other.root ? other : initial),
+    );
+  }
+
+  it('migrates the previous last repository into a persistent catalog and distinguishes identical names by path', async () => {
+    snapshots();
+    await workspace();
+    expect(JSON.parse(localStorage.getItem('spinel.repositories')!).repositories).toEqual([
+      { root: initial.root, name: initial.name },
+    ]);
+    menu();
+    fireEvent.click(screen.getByRole('button', { name: /Open repository…/ }));
+    fireEvent.change(screen.getByPlaceholderText('/home/you/Projects/my-repo'), {
+      target: { value: other.root },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Open repository' }));
+    await screen.findByRole('button', { name: 'Commit author: Other Author' });
+    menu();
+    expect(
+      screen.getByRole('button', {
+        name: `Switch to repository ${initial.name} (${initial.root})`,
+      }),
+    ).toBeTruthy();
+    expect(
+      screen
+        .getByRole('button', { name: `Switch to repository ${other.name} (${other.root})` })
+        .getAttribute('aria-current'),
+    ).toBe('true');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Filter repositories' }), {
+      target: { value: 'OTHER-PROJECT' },
+    });
+    expect(
+      screen.queryByRole('button', {
+        name: `Switch to repository ${initial.name} (${initial.root})`,
+      }),
+    ).toBeNull();
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Filter repositories' }), {
+      key: 'ArrowDown',
+    });
+    expect(document.activeElement?.getAttribute('aria-label')).toContain(other.root);
+  });
+
+  it('restores the catalog and last active repository after restart and deduplicates canonical roots', async () => {
+    catalog();
+    snapshots();
+    const first = await workspace();
+    choose(other);
+    await screen.findByRole('button', { name: 'Commit author: Other Author' });
+    first.unmount();
+    await workspace();
+    await screen.findByRole('button', { name: 'Commit author: Other Author' });
+    expect(gateway.snapshot).toHaveBeenLastCalledWith(other.root);
+    menu();
+    fireEvent.click(screen.getByRole('button', { name: /Open repository…/ }));
+    fireEvent.change(screen.getByPlaceholderText('/home/you/Projects/my-repo'), {
+      target: { value: `${initial.root}/nested-folder` },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Open repository' }));
+    await screen.findByRole('button', { name: 'Commit author: Test Author' });
+    const saved = JSON.parse(localStorage.getItem('spinel.repositories')!).repositories;
+    expect(saved.map((entry: { root: string }) => entry.root)).toEqual([initial.root, other.root]);
+  });
+
+  it('keeps drafts, checked files, selected file, filter and diff scope independent per repository', async () => {
+    catalog();
+    snapshots();
+    await workspace();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Commit summary' }), {
+      target: { value: 'Draft for A' },
+    });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Include leave-staged.ts in commit' }));
+    fireEvent.click(screen.getByRole('button', { name: /^leave-staged.ts/ }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Filter changed files' }), {
+      target: { value: 'leave' },
+    });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Diff scope' }), {
+      target: { value: 'unstaged' },
+    });
+    choose(other);
+    await screen.findByRole('button', { name: 'Commit author: Other Author' });
+    expect(
+      (screen.getByRole('textbox', { name: 'Commit summary' }) as HTMLInputElement).value,
+    ).toBe('');
+    expect(
+      (screen.getByRole('textbox', { name: 'Filter changed files' }) as HTMLInputElement).value,
+    ).toBe('');
+    expect(screen.getByRole('button', { name: 'Commit 2 files' })).toBeTruthy();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Commit summary' }), {
+      target: { value: 'Draft for B' },
+    });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Include b-only.ts in commit' }));
+    choose(initial);
+    await screen.findByRole('button', { name: 'Commit author: Test Author' });
+    expect(
+      (screen.getByRole('textbox', { name: 'Commit summary' }) as HTMLInputElement).value,
+    ).toBe('Draft for A');
+    expect(
+      (screen.getByRole('textbox', { name: 'Filter changed files' }) as HTMLInputElement).value,
+    ).toBe('leave');
+    expect((screen.getByRole('combobox', { name: 'Diff scope' }) as HTMLSelectElement).value).toBe(
+      'unstaged',
+    );
+    expect(screen.getByRole('button', { name: 'Commit 1 file' })).toBeTruthy();
+    await waitFor(() =>
+      expect(gateway.diff).toHaveBeenLastCalledWith(
+        initial.root,
+        'leave-staged.ts',
+        undefined,
+        'unstaged',
+      ),
+    );
+    choose(other);
+    await screen.findByRole('button', { name: 'Commit author: Other Author' });
+    expect(
+      (screen.getByRole('textbox', { name: 'Commit summary' }) as HTMLInputElement).value,
+    ).toBe('Draft for B');
+    expect(screen.getByRole('button', { name: 'Commit 1 file' })).toBeTruthy();
+    expect(gateway.commit).not.toHaveBeenCalled();
+    gateway.commit.mockResolvedValue({
+      id: other.head,
+      summary: 'Draft for B',
+      confirmed: false,
+      warning: 'Verify B commit',
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Commit 1 file' }));
+    await waitFor(() =>
+      expect(gateway.commit).toHaveBeenCalledWith(
+        other.root,
+        {
+          paths: ['selected.ts'],
+          summary: 'Draft for B',
+          description: '',
+          expectedState: other.stateToken,
+        },
+        expect.any(String),
+      ),
+    );
+  });
+
+  it('retains the current workspace when a known repository is unavailable and retries the failed path', async () => {
+    catalog();
+    gateway.snapshot.mockImplementation(async (path: string) => {
+      if (path === other.root) throw new Error('Repository folder was moved');
+      return structuredClone(initial);
+    });
+    await workspace();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Commit summary' }), {
+      target: { value: 'Keep this draft' },
+    });
+    choose(other);
+    await screen.findByText(/Repository folder was moved/);
+    expect(screen.getByRole('button', { name: 'Commit author: Test Author' })).toBeTruthy();
+    expect(
+      (screen.getByRole('textbox', { name: 'Commit summary' }) as HTMLInputElement).value,
+    ).toBe('Keep this draft');
+    expect(localStorage.getItem('spinel.repository')).toBe(initial.root);
+    menu();
+    expect(screen.getByText('Unavailable · select to retry')).toBeTruthy();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    snapshots();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await screen.findByRole('button', { name: 'Commit author: Other Author' });
+    expect(gateway.snapshot).toHaveBeenLastCalledWith(other.root);
+  });
+
+  it('can recover from an unavailable startup repository using the saved list without browsing again', async () => {
+    catalog([initial, other], other.root);
+    gateway.snapshot.mockImplementation(async (path: string) => {
+      if (path === other.root) throw new Error('Startup repository unavailable');
+      return structuredClone(initial);
+    });
+    render(<App />);
+    await screen.findByText(/Startup repository unavailable/);
+    choose(initial);
+    await screen.findByRole('button', { name: 'Commit author: Test Author' });
+    expect(screen.queryByRole('dialog', { name: 'Open a repository' })).toBeNull();
+  });
+
+  it('ignores a late repository response and a late diff from the previous project', async () => {
+    const third = {
+      ...other,
+      root: '/tmp/third-project',
+      name: 'Third',
+      authorName: 'Third Author',
+    };
+    catalog([initial, other, third]);
+    let resolveOther!: (repository: RepositorySnapshot) => void;
+    let resolveOldDiff!: (patch: string) => void;
+    gateway.snapshot.mockImplementation((path: string) =>
+      path === other.root
+        ? new Promise<RepositorySnapshot>((resolve) => {
+            resolveOther = resolve;
+          })
+        : Promise.resolve(structuredClone(path === third.root ? third : initial)),
+    );
+    gateway.diff.mockImplementation((root: string) =>
+      root === initial.root
+        ? new Promise<string>((resolve) => {
+            resolveOldDiff = resolve;
+          })
+        : Promise.resolve('@@ -1 +1 @@\n-old\n+FROM_NEW_PROJECT\n'),
+    );
+    await workspace();
+    await waitFor(() => expect(gateway.diff).toHaveBeenCalled());
+    choose(other);
+    fireEvent.click(screen.getByRole('button', { name: 'Preferences' }));
+    expect(
+      (screen.getByRole('button', { name: 'Save author' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Save author' }));
+    expect(gateway.configureIdentity).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
+    choose(third);
+    await screen.findByRole('button', { name: 'Commit author: Third Author' });
+    await screen.findByText('FROM_NEW_PROJECT');
+    resolveOther(other);
+    resolveOldDiff('@@ -1 +1 @@\n-old\n+FROM_OLD_PROJECT\n');
+    await waitFor(() => expect(localStorage.getItem('spinel.repository')).toBe(third.root));
+    expect(screen.queryByRole('button', { name: 'Commit author: Other Author' })).toBeNull();
+    expect(document.body.textContent).not.toContain('FROM_OLD_PROJECT');
+  });
+
+  it('blocks repository switching while a write is running', async () => {
+    catalog();
+    snapshots();
+    let resolveCommit!: (outcome: unknown) => void;
+    gateway.commit.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveCommit = resolve;
+        }),
+    );
+    await workspace();
+    gateway.snapshot.mockRejectedValueOnce(new Error('Project temporarily unavailable'));
+    choose(other);
+    await screen.findByText(/Project temporarily unavailable/);
+    const requestsBeforeWrite = gateway.snapshot.mock.calls.length;
+    fireEvent.change(screen.getByRole('textbox', { name: 'Commit summary' }), {
+      target: { value: 'Pending commit' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Commit 2 files' }));
+    await screen.findByText('Creating commit…');
+    const retry = screen.getByRole('button', { name: 'Retry' });
+    expect((retry as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(retry);
+    expect(gateway.snapshot).toHaveBeenCalledTimes(requestsBeforeWrite);
+    menu();
+    const details = document.querySelector<HTMLDetailsElement>('.repository-picker')!;
+    expect(details.open).toBe(false);
+    details.open = true;
+    const target = screen.getByRole('button', {
+      name: `Switch to repository ${other.name} (${other.root})`,
+    });
+    expect((target as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(target);
+    expect(gateway.snapshot).toHaveBeenCalledTimes(requestsBeforeWrite);
+    resolveCommit({
+      id: initial.head,
+      summary: 'Pending commit',
+      warning: 'Review the result',
+      confirmed: false,
+    });
+    await screen.findByText('Review the result');
+    expect(
+      gateway.snapshot.mock.calls
+        .slice(requestsBeforeWrite)
+        .every((call) => call[0] === initial.root),
+    ).toBe(true);
+  });
+
+  it('removes entries without Git writes, switches away from a removed active repository, and stays closed when the last one is removed', async () => {
+    catalog();
+    snapshots();
+    await workspace();
+    menu();
+    fireEvent.click(
+      screen.getByRole('button', { name: `Remove ${initial.root} from repository list` }),
+    );
+    await screen.findByRole('button', { name: 'Commit author: Other Author' });
+    const details = document.querySelector<HTMLDetailsElement>('.repository-picker')!;
+    if (!details.open) menu();
+    fireEvent.click(
+      screen.getByRole('button', { name: `Remove ${other.root} from repository list` }),
+    );
+    await screen.findByText('Good work starts here.');
+    expect(JSON.parse(localStorage.getItem('spinel.repositories')!).repositories).toEqual([]);
+    expect(localStorage.getItem('spinel.repository')).toBeNull();
+    const requests = gateway.snapshot.mock.calls.length;
+    fireEvent.keyDown(document, { key: 'r', ctrlKey: true });
+    expect(gateway.snapshot).toHaveBeenCalledTimes(requests);
+    expect(gateway.commit).not.toHaveBeenCalled();
+    expect(gateway.switchBranch).not.toHaveBeenCalled();
+  });
+
+  it('warns if persistence fails but keeps the repository switch working in memory', async () => {
+    catalog();
+    snapshots();
+    const original = Storage.prototype.setItem;
+    const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+      this: Storage,
+      key: string,
+      value: string,
+    ) {
+      if (key === 'spinel.repositories') throw new Error('Storage full');
+      return original.call(this, key, value);
+    });
+    try {
+      await workspace();
+      choose(other);
+      await screen.findByRole('button', { name: 'Commit author: Other Author' });
+      expect(screen.getByText(/The repository list could not be saved/)).toBeTruthy();
+      choose(initial);
+      await screen.findByRole('button', { name: 'Commit author: Test Author' });
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
+it('retains both repository drafts in memory even if all persistent writes fail', async () => {
+  const other = {
+    ...initial,
+    root: '/tmp/memory-only-project',
+    name: 'Memory Project',
+    authorName: 'Memory Author',
+  };
+  localStorage.setItem(
+    'spinel.repositories',
+    JSON.stringify({
+      version: 1,
+      repositories: [initial, other].map(({ root, name }) => ({ root, name })),
+    }),
+  );
+  gateway.snapshot.mockImplementation(async (path: string) =>
+    path === other.root ? structuredClone(other) : structuredClone(initial),
+  );
+  const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new Error('Storage unavailable');
+  });
+  const choose = (repository: RepositorySnapshot) => {
+    fireEvent.click(document.querySelector('.repository-picker summary')!);
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: `Switch to repository ${repository.name} (${repository.root})`,
+      }),
+    );
+  };
+  try {
+    await workspace();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Commit summary' }), {
+      target: { value: 'Memory draft A' },
+    });
+    choose(other);
+    await screen.findByRole('button', { name: 'Commit author: Memory Author' });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Commit summary' }), {
+      target: { value: 'Memory draft B' },
+    });
+    choose(initial);
+    await screen.findByRole('button', { name: 'Commit author: Test Author' });
+    expect(
+      (screen.getByRole('textbox', { name: 'Commit summary' }) as HTMLInputElement).value,
+    ).toBe('Memory draft A');
+    choose(other);
+    await screen.findByRole('button', { name: 'Commit author: Memory Author' });
+    expect(
+      (screen.getByRole('textbox', { name: 'Commit summary' }) as HTMLInputElement).value,
+    ).toBe('Memory draft B');
+  } finally {
+    spy.mockRestore();
+  }
+});

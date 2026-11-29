@@ -32,5 +32,14 @@ export function useGitOperation() {
       setError(String(reason));
     }
   }
-  return { busy: !!label, label, error, cancelling, run, cancel, dismissError: () => setError('') };
+  return {
+    busy: !!label,
+    isBusy: () => active.current !== null,
+    label,
+    error,
+    cancelling,
+    run,
+    cancel,
+    dismissError: () => setError(''),
+  };
 }

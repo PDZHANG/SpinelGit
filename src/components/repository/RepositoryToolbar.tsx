@@ -1,15 +1,6 @@
 import { useEffect, useState } from 'react';
-import {
-  ArrowDown,
-  ArrowUp,
-  Check,
-  ChevronDown,
-  CloudDownload,
-  FolderGit2,
-  Plus,
-  RefreshCw,
-} from 'lucide-react';
-import { Button, IconButton, Popover } from '../ui';
+import { ArrowDown, ArrowUp, CloudDownload, RefreshCw } from 'lucide-react';
+import { Button, IconButton } from '../ui';
 import type {
   BranchOutcome,
   CreateBranchRequest,
@@ -17,12 +8,18 @@ import type {
   RepositorySnapshot,
 } from '../../domain/git';
 import { BranchPicker } from './BranchPicker';
+import { RepositoryPicker } from './RepositoryPicker';
+import type { KnownRepository } from '../../domain/git';
 export function RepositoryToolbar({
   repository,
   loading,
   refresh,
-  notify,
   onOpen,
+  repositories,
+  requestedRoot,
+  unavailable,
+  onSelectRepository,
+  onRemoveRepository,
   onFetch,
   onPush,
   onPull,
@@ -36,8 +33,12 @@ export function RepositoryToolbar({
   repository: RepositorySnapshot | null;
   loading: boolean;
   refresh: () => void;
-  notify: (message: string) => void;
   onOpen: () => void;
+  repositories: KnownRepository[];
+  requestedRoot: string;
+  unavailable: Record<string, string>;
+  onSelectRepository: (root: string) => void;
+  onRemoveRepository: (root: string) => void;
   onFetch: (remote: string) => void;
   onPush: (remote: string) => void;
   onPull: () => void;
@@ -57,7 +58,9 @@ export function RepositoryToolbar({
     repository?.remotes.find((remote) => remote.name === 'origin') ??
     repository?.remotes[0];
   const target = repository?.pullTarget;
+  const repositoryUnavailable = !!repository && !!unavailable[repository.root];
   const pullReason =
+    (repositoryUnavailable ? 'Reopen or locate this repository before pulling.' : '') ||
     repository?.operationState ||
     (repository?.files.some((file) => file.status === 'conflicted')
       ? 'Resolve existing conflicts before pulling.'
@@ -69,59 +72,38 @@ export function RepositoryToolbar({
             : ''));
   const incoming = !!target && target.remote === remote?.name && (repository?.behind ?? 0) > 0;
   const push = remote?.push;
-  const pushReason = !remote
-    ? 'Configure a Git remote before publishing.'
-    : !repository?.head
-      ? 'Create your first commit before publishing a branch.'
-      : !push
-        ? 'Switch to a local branch before pushing.'
-        : push.published && push.ahead === 0
-          ? 'No new commits to push. Commit your file changes first.'
-          : push.published && push.behind > 0
-            ? 'Pull incoming commits first. Resolve diverged histories externally before pushing.'
-            : '';
+  const pushReason = repositoryUnavailable
+    ? 'Reopen or locate this repository before pushing.'
+    : !remote
+      ? 'Configure a Git remote before publishing.'
+      : !repository?.head
+        ? 'Create your first commit before publishing a branch.'
+        : !push
+          ? 'Switch to a local branch before pushing.'
+          : push.published && push.ahead === 0
+            ? 'No new commits to push. Commit your file changes first.'
+            : push.published && push.behind > 0
+              ? 'Pull incoming commits first. Resolve diverged histories externally before pushing.'
+              : '';
   const canPush = !pushReason;
   return (
     <div className="repository-toolbar" inert={busy}>
-      <Popover
-        className="repository-picker"
-        trigger={
-          <>
-            <span className="toolbar-icon">
-              <FolderGit2 size={21} strokeWidth={1.5} />
-            </span>
-            <span className="toolbar-label">
-              <small>Current repository</small>
-              <strong>{repository?.name ?? 'Choose a repository'}</strong>
-            </span>
-            <ChevronDown size={15} />
-          </>
-        }
-      >
-        <div className="menu-label">YOUR WORKSPACE</div>
-        {repository && (
-          <button
-            className="menu-item"
-            onClick={() => notify(`Current repository: ${repository.root}`)}
-          >
-            <FolderGit2 size={16} />
-            <span>
-              {repository.name}
-              <small>{repository.root}</small>
-            </span>
-            <Check size={15} />
-          </button>
-        )}
-        <div className="menu-divider" />
-        <button className="menu-item" onClick={onOpen}>
-          <Plus size={16} /> Open repository…<kbd>Ctrl O</kbd>
-        </button>
-      </Popover>
+      <RepositoryPicker
+        repository={repository}
+        repositories={repositories}
+        requestedRoot={requestedRoot}
+        unavailable={unavailable}
+        loading={loading}
+        disabled={busy}
+        onSelect={onSelectRepository}
+        onRemove={onRemoveRepository}
+        onOpen={onOpen}
+      />
       {repository ? (
         <BranchPicker
           key={repository.root}
           repository={repository}
-          disabled={loading || busy}
+          disabled={loading || busy || repositoryUnavailable}
           busy={busy}
           cancelling={cancelling}
           demo={demo}
@@ -158,7 +140,7 @@ export function RepositoryToolbar({
               ? `Pull ${remote?.name} ${repository?.behind}`
               : `Fetch ${remote?.name ?? 'remote'}`
           }
-          disabled={!remote || loading || (incoming && !!pullReason)}
+          disabled={!remote || loading || repositoryUnavailable || (incoming && !!pullReason)}
           title={
             incoming
               ? pullReason ||

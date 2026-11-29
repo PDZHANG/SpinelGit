@@ -1354,3 +1354,57 @@ summary > svg:last-child {
   font: var(--font-size-sm)/1.5 var(--font-mono);
   margin: 6px 0;
 }
+
+.repository-picker .popover-content {
+  width: 372px;
+  max-width: calc(100vw - 32px);
+}
+.repository-picker .menu-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.repository-options {
+  max-height: min(360px, 50vh);
+  overflow-y: auto;
+}
+.repository-option-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.repository-option {
+  flex: 1;
+  min-width: 0;
+}
+.repository-option strong,
+.repository-option small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.repository-option strong {
+  font-weight: 550;
+}
+.repository-option.is-current {
+  background: var(--accent-soft);
+}
+.repository-remove {
+  flex: 0 0 26px;
+  opacity: 0;
+}
+.repository-option-row:hover .repository-remove,
+.repository-option-row:focus-within .repository-remove {
+  opacity: 1;
+}
+.repository-unavailable {
+  color: var(--warning);
+}
+.repository-list-empty {
+  margin: 0;
+  padding: 18px 10px;
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  text-align: center;
+}

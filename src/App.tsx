@@ -27,6 +27,7 @@ import { PullFeedback } from './components/repository/PullFeedback';
 import { IdentityForm } from './components/repository/IdentityForm';
 import { useHistory } from './hooks/useHistory';
 import { HistoryList } from './components/repository/HistoryList';
+import { useRepositoryView } from './hooks/useRepositoryView';
 import { useCommitDraft } from './hooks/useCommitDraft';
 import { useGitOperation } from './hooks/useGitOperation';
 import type {
@@ -34,7 +35,6 @@ import type {
   PullOutcome,
   CreateBranchRequest,
   SwitchBranchRequest,
-  DiffScope,
 } from './domain/git';
 import { CommitComposer } from './components/repository/CommitComposer';
 import { DiffViewer } from './components/repository/DiffViewer';
@@ -54,16 +54,37 @@ const readStorage = (key: string, fallback: string) => {
 };
 
 export default function App() {
-  const { repository, loading, error, open, refresh } = useRepository();
-  const [tab, setTab] = useState<Tab>('changes');
-  const [selectedFile, setSelectedFile] = useState<string>();
-  const [selectedCommit, setSelectedCommit] = useState<string>();
-  const [checked, setChecked] = useState(new Set<string>());
-  const [filter, setFilter] = useState('');
+  const {
+    repository,
+    repositories,
+    loading,
+    error,
+    failedRoot,
+    requestedRoot,
+    unavailable,
+    persistenceWarning,
+    open,
+    forget,
+    refresh,
+    retry,
+  } = useRepository();
+  const {
+    tab,
+    setTab,
+    selectedFile,
+    setSelectedFile,
+    selectedCommit,
+    setSelectedCommit,
+    checked,
+    setChecked,
+    filter,
+    setFilter,
+    scope,
+    setScope,
+  } = useRepositoryView(repository?.root, repository?.files);
   const draft = useCommitDraft(repository?.root);
   const { summary, description, setSummary, setDescription } = draft;
   const operation = useGitOperation();
-  const [scope, setScope] = useState<DiffScope>('all');
   const [warning, setWarning] = useState('');
   const [pullFeedback, setPullFeedback] = useState<PullOutcome | null>(null);
   useEffect(() => {
@@ -74,8 +95,6 @@ export default function App() {
   const [repoPath, setRepoPath] = useState('');
   const [theme, setTheme] = useState(() => readStorage('spinel.theme', 'light'));
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const allFiles = repository?.files;
-  const selectionRoot = useRef<string>(undefined);
   const history = useHistory(repository?.root, repository?.head, tab === 'history');
   const commit = history.commits.find((item) => item.id === selectedCommit);
   const historic = useCommitFiles(repository?.root, tab === 'history' ? commit?.id : undefined);
@@ -103,14 +122,6 @@ export default function App() {
       /* Optional persistence. */
     }
   }, [theme]);
-  useEffect(() => {
-    const sameRepository = selectionRoot.current === repository?.root;
-    setChecked((previous) => {
-      const paths = new Set(allFiles?.map((file) => file.path));
-      return sameRepository ? new Set([...previous].filter((path) => paths.has(path))) : paths;
-    });
-    selectionRoot.current = repository?.root;
-  }, [allFiles, repository?.root]);
   useEffect(() => {
     setSelectedCommit(history.commits[0]?.id);
   }, [repository?.root, repository?.head, history.commits[0]?.id]);
@@ -143,6 +154,9 @@ export default function App() {
       ? 'Set your commit author in Preferences.'
       : '';
   const blockedReason =
+    (repository && unavailable[repository.root]
+      ? 'Reopen or locate this repository before committing.'
+      : '') ||
     repository?.operationState ||
     (repository?.files.some((file) => file.status === 'conflicted')
       ? 'Resolve conflicts before committing.'
@@ -155,7 +169,15 @@ export default function App() {
             : '');
 
   async function submitCommit() {
-    if (!repository || operation.busy || blockedReason || !summary.trim() || !checked.size) return;
+    if (
+      !repository ||
+      loading ||
+      operation.busy ||
+      blockedReason ||
+      !summary.trim() ||
+      !checked.size
+    )
+      return;
     if (git.mode === 'demo') {
       notify(`Preview ready: “${summary}” · ${checked.size} files. No commit was created.`);
       return;
@@ -182,7 +204,7 @@ export default function App() {
   }
   async function synchronize(kind: 'fetch' | 'push', remote: string) {
     setPullFeedback(null);
-    if (!repository || operation.busy) return;
+    if (!repository || operation.busy || loading || unavailable[repository.root]) return;
     if (git.mode === 'demo') {
       notify('Demo mode does not contact remote repositories.');
       return;
@@ -203,7 +225,14 @@ export default function App() {
     }
   }
   async function pullChanges() {
-    if (!repository || !repository.pullTarget || operation.busy || loading) return;
+    if (
+      !repository ||
+      !repository.pullTarget ||
+      operation.busy ||
+      loading ||
+      unavailable[repository.root]
+    )
+      return;
     if (git.mode === 'demo') {
       notify('Demo mode does not contact remotes or pull commits. Open the desktop app to pull.');
       return;
@@ -231,7 +260,7 @@ export default function App() {
   async function changeBranch(
     request: SwitchBranchRequest | CreateBranchRequest,
   ): Promise<BranchOutcome> {
-    if (!repository || operation.busy || loading)
+    if (!repository || operation.busy || loading || unavailable[repository.root])
       throw new Error('Wait for the repository to finish refreshing.');
     if (git.mode === 'demo') throw new Error('Open the desktop app to change real branches.');
     setWarning('');
@@ -260,7 +289,10 @@ export default function App() {
     }
   }
   async function saveIdentity(name: string, email: string) {
-    if (!repository || git.mode === 'demo') return;
+    if (!repository || git.mode === 'demo')
+      throw new Error('Open a local repository to configure its author.');
+    if (loading || unavailable[repository.root])
+      throw new Error('Wait for the repository to be available before saving its author.');
     await operation.run('Saving author…', () =>
       git.configureIdentity(repository.root, name, email),
     );
@@ -280,11 +312,31 @@ export default function App() {
     setSelectedFile(undefined);
     setFilter('');
   }
+  function selectRepository(path: string) {
+    if (operation.isBusy()) return;
+    setWarning('');
+    setPullFeedback(null);
+    operation.dismissError();
+    setNotice('');
+    clearTimeout(toastTimer.current);
+    open(path);
+  }
+  function removeRepository(path: string) {
+    if (operation.isBusy()) return;
+    if (path === repository?.root) {
+      setWarning('');
+      setPullFeedback(null);
+      operation.dismissError();
+      setNotice('');
+    }
+    forget(path);
+  }
   async function browse() {
+    if (operation.isBusy()) return;
     try {
       const path = await chooseRepository();
       if (path) {
-        open(path);
+        selectRepository(path);
         setDialog(null);
       } else if (git.mode === 'demo')
         notify(
@@ -309,7 +361,11 @@ export default function App() {
         repository={repository}
         loading={loading}
         refresh={refresh}
-        notify={notify}
+        repositories={repositories}
+        requestedRoot={requestedRoot}
+        unavailable={unavailable}
+        onSelectRepository={selectRepository}
+        onRemoveRepository={removeRepository}
         onOpen={() => setDialog('repository')}
         onFetch={(remote) => {
           void synchronize('fetch', remote);
@@ -333,13 +389,36 @@ export default function App() {
       {error && (
         <div className="error-banner" role="alert">
           <Info size={16} />
-          <span>{error}</span>
-          <Button variant="ghost" onClick={() => setDialog('repository')}>
+          <span>
+            <strong>Could not open {failedRoot}</strong>
+            <br />
+            {error}
+            {repository
+              ? repository.root === failedRoot
+                ? ' Cached state is shown until this repository is available again.'
+                : ' Your current repository is still open.'
+              : ''}
+          </span>
+          <Button variant="ghost" disabled={operation.busy} onClick={() => setDialog('repository')}>
             Choose another repository
           </Button>
-          <Button variant="ghost" onClick={refresh}>
+          <Button
+            variant="ghost"
+            disabled={operation.busy}
+            onClick={() => {
+              if (failedRoot) selectRepository(failedRoot);
+              else if (!operation.isBusy()) retry();
+            }}
+          >
             Retry
           </Button>
+        </div>
+      )}
+
+      {persistenceWarning && (
+        <div className="operation-warning" role="status">
+          <Info size={16} />
+          <span>{persistenceWarning}</span>
         </div>
       )}
 
@@ -388,7 +467,7 @@ export default function App() {
       )}
 
       {repository ? (
-        <main className="workspace">
+        <main className="workspace" inert={loading && requestedRoot !== repository.root}>
           <aside className="changes-panel">
             <Tabs<Tab>
               items={[
@@ -580,7 +659,7 @@ export default function App() {
             ? 'You are exploring the browser demo. Local repositories are available in the Tauri desktop app.'
             : 'Choose a local folder that already contains a Git repository.'}
         </p>
-        <Button className="browse-button" onClick={browse}>
+        <Button className="browse-button" disabled={operation.busy} onClick={browse}>
           <FolderOpen size={17} /> Browse folders
         </Button>
         {git.mode === 'desktop' && (
@@ -588,7 +667,7 @@ export default function App() {
             onSubmit={(event) => {
               event.preventDefault();
               if (repoPath.trim()) {
-                open(repoPath.trim());
+                selectRepository(repoPath.trim());
                 setDialog(null);
               }
             }}
@@ -602,12 +681,13 @@ export default function App() {
               value={repoPath}
               onChange={(event) => setRepoPath(event.target.value)}
               required
+              disabled={operation.busy}
             />
             <div className="dialog-footer">
               <Button variant="ghost" onClick={() => setDialog(null)}>
                 Cancel
               </Button>
-              <Button type="submit" variant="primary">
+              <Button type="submit" variant="primary" disabled={operation.busy}>
                 Open repository
               </Button>
             </div>
@@ -655,7 +735,11 @@ export default function App() {
           <Badge tone="success">{git.mode === 'demo' ? 'Demo' : 'Native CLI'}</Badge>
         </div>
         {repository && git.mode === 'desktop' && (
-          <IdentityForm repository={repository} disabled={operation.busy} onSave={saveIdentity} />
+          <IdentityForm
+            repository={repository}
+            disabled={operation.busy || loading || !!unavailable[repository.root]}
+            onSave={saveIdentity}
+          />
         )}
         <p className="settings-note">
           SpinelGit 0.1.0 · Built with Tauri & React.

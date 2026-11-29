@@ -106,8 +106,14 @@ export interface RepositorySnapshot {
   remotes: { name: string; pushUrl: string; push: PushTarget | null }[];
 }
 
+export interface KnownRepository {
+  root: string;
+  name: string;
+}
+
 export interface GitGateway {
   readonly mode: 'desktop' | 'demo';
+  readonly demoRepositories?: KnownRepository[];
   snapshot(path: string): Promise<RepositorySnapshot>;
   history(root: string, head: string, offset: number): Promise<HistoryPage>;
   diff(root: string, path: string, commit?: string, scope?: DiffScope): Promise<string>;

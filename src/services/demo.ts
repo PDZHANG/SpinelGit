@@ -132,8 +132,35 @@ const patches: Record<string, string> = {
     '@@ -1,3 +1,5 @@\n # SpinelGit\n \n-A Git client.\n+A lighter home for your Git workflow.\n+\n+Built with Tauri, React, and a little attention to detail.\n',
 };
 
+const demoSnapshots: RepositorySnapshot[] = [
+  demoRepository,
+  {
+    ...structuredClone(demoRepository),
+    root: '~/Projects/design-kit',
+    name: 'design-kit',
+    branch: 'main',
+    branches: demoRepository.branches.map((branch) => ({
+      ...branch,
+      current: branch.name === 'main',
+    })),
+    upstream: 'origin/main',
+    pullTarget: {
+      remote: 'origin',
+      branch: 'refs/heads/main',
+      reference: 'refs/remotes/origin/main',
+    },
+    authorName: 'Sam Rivera',
+    authorEmail: 'sam@example.invalid',
+    files: [
+      { path: 'src/styles/tokens.css', status: 'modified', staged: false },
+      { path: 'README.md', status: 'modified', staged: false },
+    ],
+  },
+];
+
 export const demoGateway: GitGateway = {
   mode: 'demo',
+  demoRepositories: demoSnapshots.map(({ root, name }) => ({ root, name })),
   async history(_root, _head, offset) {
     const commits = demoCommits.slice(offset, offset + 60);
     return {
@@ -141,8 +168,15 @@ export const demoGateway: GitGateway = {
       nextOffset: offset + 60 < demoCommits.length ? offset + 60 : null,
     };
   },
-  async snapshot() {
-    return structuredClone(demoRepository);
+  async snapshot(path) {
+    const repository =
+      demoSnapshots.find((entry) => entry.root === path) ??
+      (path === 'demo' ? demoRepository : undefined);
+    if (!repository)
+      throw new Error(
+        'This repository is not part of the browser demo. Open the desktop app for local repositories.',
+      );
+    return structuredClone(repository);
   },
   async diff(_root, path) {
     return (
@@ -152,8 +186,10 @@ export const demoGateway: GitGateway = {
         : `@@ -1,3 +1,5 @@\n // ${path}\n-export const ready = false;\n+export const ready = true;\n+\n+// A more thoughtful workspace, one change at a time.\n`)
     );
   },
-  async commitFiles() {
-    return structuredClone(demoRepository.files.slice(0, 3));
+  async commitFiles(root) {
+    return structuredClone(
+      (demoSnapshots.find((entry) => entry.root === root) ?? demoRepository).files.slice(0, 3),
+    );
   },
   async commit() {
     throw new Error('Demo mode does not create real commits.');
