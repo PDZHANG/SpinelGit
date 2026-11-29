@@ -18,9 +18,7 @@ export function AppHeader({
   return (
     <header className="app-header">
       <div className="brand">
-        <span className="brand-mark">
-          <span />
-        </span>
+        <img className="brand-mark" src="/spinel.svg" alt="" aria-hidden="true" />
         <strong>
           Spinel<span>Git</span>
         </strong>

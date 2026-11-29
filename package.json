@@ -18,7 +18,8 @@
     "test:core": "cargo test --manifest-path crates/git-core/Cargo.toml",
     "doctor:linux": "bash scripts/doctor.sh",
     "preview": "vite preview",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "package:linux": "bash scripts/package-linux.sh"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",

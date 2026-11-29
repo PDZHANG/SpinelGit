@@ -49,11 +49,18 @@ export function useRepository() {
   }, [path, revision]);
 
   useEffect(() => {
-    const onFocus = () => {
-      if (path && git.mode === 'desktop') refresh();
+    // Window managers can emit focus while moving/resizing a window. Only a real
+    // hidden → visible transition should trigger an automatic repository refresh.
+    let wasHidden = document.visibilityState === 'hidden';
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') wasHidden = true;
+      else if (wasHidden) {
+        wasHidden = false;
+        if (path && git.mode === 'desktop') refresh();
+      }
     };
-    window.addEventListener('focus', onFocus);
-    return () => window.removeEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
   }, [path, refresh]);
 
   const open = useCallback(

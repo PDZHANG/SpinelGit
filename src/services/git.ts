@@ -5,6 +5,7 @@ import type {
   CommitOutcome,
   GitGateway,
   RepositorySnapshot,
+  PullOutcome,
 } from '../domain/git';
 import { demoGateway } from './demo';
 
@@ -17,6 +18,8 @@ const desktopGateway: GitGateway = {
   commit: (root, request, operationId) =>
     invoke<CommitOutcome>('create_commit', { root, request, operationId }),
   fetch: (root, remote, operationId) => invoke<void>('fetch_remote', { root, remote, operationId }),
+  pull: (root, request, operationId) =>
+    invoke<PullOutcome>('pull_remote', { root, request, operationId }),
   push: (root, remote, expectedHead, operationId) =>
     invoke<string>('push_remote', { root, remote, expectedHead, operationId }),
   cancel: (operationId) => invoke<boolean>('cancel_operation', { operationId }),

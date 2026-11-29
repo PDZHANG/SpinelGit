@@ -15,7 +15,8 @@ pub fn run() {
             commands::cancel_operation,
             commands::configure_identity,
             commands::switch_branch,
-            commands::create_branch
+            commands::create_branch,
+            commands::pull_remote
         ])
         .run(tauri::generate_context!())
         .expect("SpinelGit could not start");

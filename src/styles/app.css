@@ -94,15 +94,8 @@ summary svg {
 .brand-mark {
   width: 27px;
   height: 27px;
-  display: grid;
-  place-items: center;
-}
-.brand-mark > span {
   display: block;
-  width: 21px;
-  height: 24px;
-  background: linear-gradient(145deg, #b1a1ee 0 33%, #8a74dc 33% 66%, #6955b4 66%);
-  clip-path: polygon(50% 0, 100% 28%, 100% 72%, 50% 100%, 0 72%, 0 28%);
+  flex: 0 0 auto;
 }
 .header-divider {
   width: 1px;
@@ -1251,4 +1244,94 @@ summary > svg:last-child {
   color: var(--text-secondary);
   font-size: var(--font-size-md);
   line-height: 1.6;
+}
+
+.sync-button-count {
+  flex-shrink: 0;
+  font-size: var(--font-size-xs);
+  min-width: 18px;
+  padding: 0 4px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.sync-area {
+  min-width: 0;
+}
+.sync-area > .button {
+  min-width: 0;
+  max-width: 168px;
+}
+.sync-area > .button > span:first-of-type {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sync-area > .icon-button,
+.sync-area > .button > svg,
+.sync-area > .sync-count,
+.sync-area > .remote-select {
+  flex-shrink: 0;
+}
+.button--primary .sync-button-count {
+  background: #ffffff26;
+  color: inherit;
+}
+.sync-count.is-diverged {
+  color: var(--warning);
+}
+.pull-feedback {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 16px;
+  background: var(--warning-bg);
+  color: var(--warning);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  max-height: 210px;
+  overflow: auto;
+}
+.pull-feedback > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.pull-feedback > .icon-button {
+  flex-shrink: 0;
+}
+.pull-feedback-content {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--font-size-md);
+}
+.pull-feedback-content > p {
+  margin: 4px 0 8px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+.pull-feedback-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pull-feedback-actions .button {
+  height: 28px;
+  font-size: var(--font-size-sm);
+}
+.pull-git-details {
+  margin: 8px 0;
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+}
+.pull-git-details summary {
+  cursor: pointer;
+}
+.pull-git-details pre {
+  max-height: 90px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: var(--font-size-sm)/1.5 var(--font-mono);
+  margin: 6px 0;
 }

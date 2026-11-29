@@ -56,14 +56,26 @@ export const demoRepository: RepositorySnapshot = {
     },
   ],
   upstream: 'origin/feature/workspace',
+  pullTarget: {
+    remote: 'origin',
+    branch: 'refs/heads/feature/workspace',
+    reference: 'refs/remotes/origin/feature/workspace',
+  },
+  pullUnavailableReason: null,
   ahead: 2,
-  behind: 0,
+  behind: 1,
   head: 'd4e8f2a12bcae159574a2c2ba0d1c62b988abbcc',
   stateToken: 'demo',
   operationState: null,
   authorName: 'Demo author',
   authorEmail: 'demo@example.invalid',
-  remotes: [{ name: 'origin', pushUrl: 'https://github.com/example/spinel-git.git' }],
+  remotes: [
+    {
+      name: 'origin',
+      pushUrl: 'https://github.com/example/spinel-git.git',
+      push: { branch: 'refs/heads/feature/workspace', published: true, ahead: 2, behind: 1 },
+    },
+  ],
 };
 
 const repositoryPatch = `diff --git a/src/components/RepositoryList.tsx b/src/components/RepositoryList.tsx
@@ -143,6 +155,9 @@ export const demoGateway: GitGateway = {
   },
   async push() {
     throw new Error('Demo mode does not push commits.');
+  },
+  async pull() {
+    throw new Error('Demo mode does not pull commits.');
   },
   async cancel() {
     return false;

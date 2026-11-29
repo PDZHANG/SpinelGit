@@ -23,6 +23,14 @@ pub struct CommitOutcome {
     pub confirmed: bool,
 }
 
+#[derive(Debug)]
+pub struct PushTarget {
+    pub branch: String,
+    pub published: bool,
+    pub ahead: u64,
+    pub behind: u64,
+}
+
 pub(crate) struct FileLock(PathBuf, bool);
 impl FileLock {
     pub(crate) fn acquire(path: PathBuf) -> Result<Self, String> {
@@ -79,7 +87,7 @@ impl Repository {
         ] {
             if self.git_path(path)?.exists() {
                 return Ok(Some(format!(
-                    "A Git {label} is in progress. Finish or abort it before changing branches or committing."
+                    "A Git {label} is in progress. Finish or abort it before changing branches, pulling or committing."
                 )));
             }
         }
@@ -369,15 +377,32 @@ impl Repository {
         expected_head: &str,
         context: &OperationContext,
     ) -> Result<String, String> {
+        context.check()?;
         let _lock = FileLock::acquire(self.git_path("spinel-operation.lock")?)?;
         self.validate_remote(remote)?;
-        if self.head().as_deref() != Some(expected_head) {
+        let snapshot = self.snapshot()?;
+        let head = snapshot
+            .head
+            .as_deref()
+            .ok_or("Create your first commit before publishing a branch.")?;
+        if head != expected_head {
             return Err("HEAD changed. Refresh before pushing.".into());
         }
-        let branch = git(&self.root, &["symbolic-ref", "--quiet", "--short", "HEAD"])
-            .map_err(|_| "Switch to a branch before pushing.")?;
-        let branch = branch.trim_end_matches('\n');
-        let refspec = format!("HEAD:refs/heads/{branch}");
+        let target = snapshot
+            .remotes
+            .iter()
+            .find(|entry| entry.name == remote)
+            .and_then(|entry| entry.push.as_ref())
+            .ok_or("Create a commit on a local branch before publishing.")?;
+        if target.published && target.ahead == 0 {
+            return Err(
+                "No new commits to push. Uncommitted file changes must be committed first.".into(),
+            );
+        }
+        if target.published && target.behind > 0 {
+            return Err("The remote branch has incoming commits. Fetch and pull first; if histories have diverged, resolve them outside SpinelGit before pushing.".into());
+        }
+        let refspec = format!("HEAD:{}", target.branch);
         process::run(
             &self.root,
             &[
@@ -393,6 +418,58 @@ impl Repository {
             context,
         )?;
         Ok(expected_head.into())
+    }
+    pub(crate) fn push_target(
+        &self,
+        remote: &str,
+        branch: &str,
+        head: &str,
+        upstream: Option<&crate::PullTarget>,
+    ) -> Result<PushTarget, String> {
+        let upstream = upstream.filter(|target| target.remote == remote);
+        let destination = upstream
+            .map(|target| target.branch.clone())
+            .unwrap_or_else(|| format!("refs/heads/{branch}"));
+        let tracking = upstream
+            .map(|target| target.reference.clone())
+            .unwrap_or_else(|| format!("refs/remotes/{remote}/{branch}"));
+        let remote_head = git(
+            &self.root,
+            &["rev-parse", "--verify", &format!("{tracking}^{{commit}}")],
+        )
+        .ok();
+        let Some(remote_head) = remote_head else {
+            return Ok(PushTarget {
+                branch: destination,
+                published: false,
+                ahead: 0,
+                behind: 0,
+            });
+        };
+        let counts = git(
+            &self.root,
+            &[
+                "rev-list",
+                "--left-right",
+                "--count",
+                &format!("{head}...{}", remote_head.trim()),
+                "--",
+            ],
+        )?;
+        let values: Vec<u64> = counts
+            .split_whitespace()
+            .map(str::parse)
+            .collect::<Result<_, _>>()
+            .map_err(|_| "Cannot compare push destination history.")?;
+        let [ahead, behind] = values.as_slice() else {
+            return Err("Cannot compare push destination history.".into());
+        };
+        Ok(PushTarget {
+            branch: destination,
+            published: true,
+            ahead: *ahead,
+            behind: *behind,
+        })
     }
     fn validate_remote(&self, remote: &str) -> Result<(), String> {
         if !git(&self.root, &["remote"])?

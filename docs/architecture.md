@@ -42,6 +42,7 @@ hooks + domain/GitGateway
 | 命令                 | 参数与用途                                                                         |
 | -------------------- | ---------------------------------------------------------------------------------- |
 | `create_commit`      | root、paths / summary / description / expectedState、operationId                   |
+| `pull_remote`        | root、expectedState / target(remote, branch, reference)、operationId               |
 | `fetch_remote`       | root、remote、operationId                                                          |
 | `push_remote`        | root、remote、expectedHead、operationId                                            |
 | `cancel_operation`   | operationId，通知同一个 OperationContext                                           |
@@ -66,13 +67,15 @@ hooks + domain/GitGateway
 
 ## 异步与状态
 
-Tauri command 使用 `spawn_blocking`，不阻塞桌面事件循环。前端 effect 忽略过期响应，避免快速切换文件或仓库时旧结果覆盖新视图。刷新由手动按钮、Ctrl R、窗口重新聚焦触发。
+Tauri command 使用 `spawn_blocking`，不阻塞桌面事件循环。前端 effect 忽略过期响应，避免快速切换文件或仓库时旧结果覆盖新视图。刷新由手动按钮、Ctrl R、任务完成，以及文档真正从隐藏恢复可见触发；不监听窗口 focus 或 resize，避免窗口管理器拖动／缩放产生的焦点事件引起重复加载。Diff 依赖仓库 stateToken，而非快照对象引用；内容状态未变时刷新保留当前 Diff 与滚动位置。
 
 选中文件、勾选集合、草稿属于界面状态。当前主题和上次仓库使用 WebView localStorage。提交草稿按仓库路径独立持久化，失败／取消保留，确认提交成功后清空。未来最近仓库／偏好迁移至应用配置目录的 JSON；无需数据库。不得在配置中记录 token 或私钥。
 
 ## 原生窗口与权限
 
 首版保留 Linux 原生窗口装饰，交给窗口管理器处理拖动、缩放和系统按钮。默认尺寸 1280×840，最小 900×640。Tauri capability 仅启用 core 与目录选择所需 dialog open；不开放通用 shell 或文件系统插件。
+
+品牌图标以 `public/spinel.svg` 为单一源文件，应用栏直接加载，Tauri 的 PNG / ICO / ICNS 从同一文件生成；Linux 用户安装提供 32 / 64 / 128 / 256 / 512px PNG 与 scalable SVG，并刷新 hicolor 图标缓存。
 
 自定义 command 只暴露明确的 Git 读取与受约束的写入能力，验证绝对仓库路径、相对文件路径、完整 ref 与 commit OID。前端 CSP 限制本地资源与 IPC。应用不加载远程页面。
 
@@ -91,7 +94,20 @@ Tauri command 使用 `spawn_blocking`，不阻塞桌面事件循环。前端 eff
 
 ## 远程操作
 
-Fetch / Push 只接受仓库中配置的 remote。Push 校验预期 HEAD、使用明确的当前分支 refspec、设置上游，绝不添加 force。非快进、认证、网络与 hook 失败展示真实诊断。远程 URL 显示前移除 HTTP userinfo。Git 凭据、SSH agent 与签名工具由本机配置提供，应用不保存 token。
+Fetch / Push 只接受仓库中配置的 remote。快照为每个 remote 返回独立 PushTarget（目标分支、是否已发布、ahead / behind），不混用当前上游计数。所选 remote 与上游匹配时推送到配置的 merge ref，否则使用当前本地分支同名 ref；计数基于本机已获取的 remote-tracking ref。界面禁用没有新提交或有待拉取提交的普通 Push；首次 Publish 必须已有 HEAD。Push 核心在持有操作锁后重新校验预期 HEAD 与该目标计数，无待推送提交时拒绝请求，使用明确的目标 refspec 并设置上游，绝不添加 force。远端在 Fetch 后发生的变动仍由 Git 的普通非强制推送检查保护。非快进、认证、网络与 hook 失败展示真实诊断。远程 URL 显示前移除 HTTP userinfo。Git 凭据、SSH agent 与签名工具由本机配置提供，应用不保存 token。
+
+## 仅快进 Pull
+
+`git-core/pull.rs` 提供 PullTarget、PullRequest 与结构化 PullOutcome。快照增加 pullTarget / pullUnavailableReason，避免通过分支显示名称猜远程或把远程选择器当成上游。
+
+1. 校验当前本地分支、HEAD、stateToken、单一上游 remote / merge ref，以及当前操作与冲突。只允许配置的远程和 `refs/remotes/` 跟踪引用；不支持 `.` 本地上游、多上游或别名。缺失跟踪 ref 可重新获取，缺少上游则要求发布或配置。
+2. 持有现有 SpinelGit 操作锁，从精确远程分支 fetch 到临时 `refs/spinel/pull/` 引用；禁用 tags、prune、递归子模块与 FETCH_HEAD 写入。空 refmap 忽略额外 fetch 映射，避免修改其他本地分支；临时引用在正常返回、失败和取消后清理。
+3. 网络操作后重新校验本地状态与上游配置，以预期旧 OID 比较更新 remote-tracking ref。计算本地与获取目标的 ahead / behind：分叉返回明确阻止结果，已包含远程提交时返回 up-to-date，均不生成 merge / rebase。
+4. 有暂存改动时停止，保留部分暂存及工作树，要求先提交。允许未重叠的未暂存与未跟踪文件留在工作区；由 Git 的标准锁和覆盖检查作最终保护。对已忽略但未跟踪的文件也禁止覆盖。
+5. 对固定的已获取 commit OID 执行 `merge --ff-only --no-autostash --no-edit --no-stat --no-overwrite-ignore`。清空该分支 mergeOptions、关闭 merge.autoStash 与子模块递归，避免用户配置触发 squash、自动 stash 或额外合并提交；不改动持久配置。
+6. 完成后核对分支和 HEAD。成功、已是最新、分叉、覆盖冲突和未确认结果分别返回；网络／凭据／过期状态错误保留真实诊断。取消、超时、hook 后已变更 HEAD 或异常完成均要求检查 Changes / History，不自动回滚或重试。用户 hook 的副作用不承诺可撤销。
+
+UI 在顶部用一个按钮承载 Fetch / Pull：所选 remote 为当前上游且有已知待拉取提交时显示 Pull 和数量，否则显示 Fetch。选择非上游 remote 只获取该远程；缺少上游时仍可 Fetch，先发布或配置上游后才能 Pull。操作沿用任务状态与取消机制，始终刷新快照，保留提交草稿和文件选择。分叉／覆盖冲突使用持久 PullFeedback，提供针对性的查看入口和可展开诊断；不通过短暂 toast 冒充成功。真正的 Pull 总会重新 fetch，界面计数不是能否快进的最终依据。
 
 ## 分支操作
 

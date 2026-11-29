@@ -25,11 +25,13 @@ import {
 } from './components/ui';
 import { AppHeader, StatusBar } from './components/layout/AppShell';
 import { RepositoryToolbar } from './components/repository/RepositoryToolbar';
+import { PullFeedback } from './components/repository/PullFeedback';
 import { IdentityForm } from './components/repository/IdentityForm';
 import { useCommitDraft } from './hooks/useCommitDraft';
 import { useGitOperation } from './hooks/useGitOperation';
 import type {
   BranchOutcome,
+  PullOutcome,
   CreateBranchRequest,
   SwitchBranchRequest,
   DiffScope,
@@ -63,6 +65,10 @@ export default function App() {
   const operation = useGitOperation();
   const [scope, setScope] = useState<DiffScope>('all');
   const [warning, setWarning] = useState('');
+  const [pullFeedback, setPullFeedback] = useState<PullOutcome | null>(null);
+  useEffect(() => {
+    setPullFeedback(null);
+  }, [repository?.root]);
   const [notice, setNotice] = useState('');
   const [dialog, setDialog] = useState<'settings' | 'help' | 'repository' | null>(null);
   const [repoPath, setRepoPath] = useState('');
@@ -78,7 +84,7 @@ export default function App() {
     repository?.root,
     selected?.path,
     tab === 'history' ? selectedCommit : undefined,
-    repository,
+    repository?.stateToken,
     tab === 'changes' ? scope : 'all',
   );
 
@@ -170,6 +176,7 @@ export default function App() {
     }
   }
   async function synchronize(kind: 'fetch' | 'push', remote: string) {
+    setPullFeedback(null);
     if (!repository || operation.busy) return;
     if (git.mode === 'demo') {
       notify('Demo mode does not contact remote repositories.');
@@ -190,6 +197,32 @@ export default function App() {
       refresh();
     }
   }
+  async function pullChanges() {
+    if (!repository || !repository.pullTarget || operation.busy || loading) return;
+    if (git.mode === 'demo') {
+      notify('Demo mode does not contact remotes or pull commits. Open the desktop app to pull.');
+      return;
+    }
+    setWarning('');
+    setPullFeedback(null);
+    try {
+      const outcome = await operation.run(
+        `Pulling ${repository.pullTarget.remote}… · fast-forward only`,
+        (id) =>
+          git.pull(
+            repository.root,
+            { expectedState: repository.stateToken, target: repository.pullTarget! },
+            id,
+          ),
+      );
+      if (outcome.status === 'updated' || outcome.status === 'up-to-date') notify(outcome.message);
+      else setPullFeedback(outcome);
+    } catch {
+      /* Persistent operation error shows fetch, credential and stale review diagnostics. */
+    } finally {
+      refresh();
+    }
+  }
   async function changeBranch(
     request: SwitchBranchRequest | CreateBranchRequest,
   ): Promise<BranchOutcome> {
@@ -197,6 +230,7 @@ export default function App() {
       throw new Error('Wait for the repository to finish refreshing.');
     if (git.mode === 'demo') throw new Error('Open the desktop app to change real branches.');
     setWarning('');
+    setPullFeedback(null);
     try {
       const outcome = await operation.run(
         'name' in request ? 'Creating branch…' : 'Switching branch…',
@@ -275,6 +309,9 @@ export default function App() {
         onFetch={(remote) => {
           void synchronize('fetch', remote);
         }}
+        onPull={() => {
+          void pullChanges();
+        }}
         onPush={(remote) => {
           void synchronize('push', remote);
         }}
@@ -333,6 +370,16 @@ export default function App() {
           <span>{warning}</span>
           <IconButton icon={X} label="Dismiss warning" onClick={() => setWarning('')} />
         </div>
+      )}
+
+      {pullFeedback && (
+        <PullFeedback
+          outcome={pullFeedback}
+          onDismiss={() => setPullFeedback(null)}
+          onChanges={() => changeTab('changes')}
+          onHistory={() => changeTab('history')}
+          onRefresh={refresh}
+        />
       )}
 
       {repository ? (

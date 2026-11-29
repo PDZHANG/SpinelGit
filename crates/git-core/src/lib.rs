@@ -1,6 +1,8 @@
 //! Framework-independent Git operations. Commands never invoke a shell.
 mod branch;
 mod process;
+mod pull;
+pub use pull::{PullOutcome, PullRequest, PullTarget};
 mod write;
 pub use branch::{Branch, BranchOutcome, CreateBranchRequest, SwitchBranchRequest};
 pub use process::OperationContext;
@@ -9,7 +11,7 @@ use std::{
     io::Read,
     path::{Component, Path, PathBuf},
 };
-pub use write::{CommitOutcome, CommitRequest};
+pub use write::{CommitOutcome, CommitRequest, PushTarget};
 #[cfg(test)]
 const MAX_OUTPUT: u64 = 2 * 1024 * 1024;
 const MAX_FILE: u64 = 512 * 1024;
@@ -55,6 +57,7 @@ pub struct Commit {
 pub struct Remote {
     pub name: String,
     pub push_url: String,
+    pub push: Option<PushTarget>,
 }
 #[derive(Debug)]
 pub struct Snapshot {
@@ -65,6 +68,8 @@ pub struct Snapshot {
     pub files: Vec<ChangedFile>,
     pub commits: Vec<Commit>,
     pub upstream: Option<String>,
+    pub pull_target: Option<PullTarget>,
+    pub pull_unavailable_reason: Option<String>,
     pub ahead: u64,
     pub behind: u64,
     pub head: Option<String>,
@@ -234,6 +239,10 @@ impl Repository {
             behind = fields.next().unwrap_or("0").parse().unwrap_or(0);
         }
         let files = parse_status(&status);
+        let (pull_target, pull_unavailable_reason) = match self.pull_target() {
+            Ok(target) => (Some(target), None),
+            Err(reason) => (None, Some(reason)),
+        };
         let head = self.head();
         let state_token = self.review_state(&files, head.as_deref(), &branch)?;
         let operation_state = self.operation_state()?;
@@ -244,6 +253,15 @@ impl Repository {
             remotes.push(Remote {
                 name: name.into(),
                 push_url: redact_url(url.trim()),
+                push: if let Some(head) = &head {
+                    if branch.starts_with("Detached ·") {
+                        None
+                    } else {
+                        Some(self.push_target(name, &branch, head, pull_target.as_ref())?)
+                    }
+                } else {
+                    None
+                },
             });
         }
         Ok(Snapshot {
@@ -269,6 +287,8 @@ impl Repository {
             remotes,
             commits,
             upstream,
+            pull_target,
+            pull_unavailable_reason,
             ahead,
             behind,
         })

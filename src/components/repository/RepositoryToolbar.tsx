@@ -1,5 +1,14 @@
 import { useEffect, useState } from 'react';
-import { ArrowDown, ArrowUp, Check, ChevronDown, FolderGit2, Plus, RefreshCw } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  Check,
+  ChevronDown,
+  CloudDownload,
+  FolderGit2,
+  Plus,
+  RefreshCw,
+} from 'lucide-react';
 import { Button, IconButton, Popover } from '../ui';
 import type {
   BranchOutcome,
@@ -16,6 +25,7 @@ export function RepositoryToolbar({
   onOpen,
   onFetch,
   onPush,
+  onPull,
   busy,
   cancelling,
   demo,
@@ -30,6 +40,7 @@ export function RepositoryToolbar({
   onOpen: () => void;
   onFetch: (remote: string) => void;
   onPush: (remote: string) => void;
+  onPull: () => void;
   busy: boolean;
   cancelling: boolean;
   demo: boolean;
@@ -39,12 +50,37 @@ export function RepositoryToolbar({
 }) {
   const [selectedRemote, setSelectedRemote] = useState('origin');
   useEffect(() => {
-    setSelectedRemote('origin');
-  }, [repository?.root]);
+    setSelectedRemote(repository?.pullTarget?.remote ?? 'origin');
+  }, [repository?.root, repository?.pullTarget?.remote]);
   const remote =
     repository?.remotes.find((remote) => remote.name === selectedRemote) ??
     repository?.remotes.find((remote) => remote.name === 'origin') ??
     repository?.remotes[0];
+  const target = repository?.pullTarget;
+  const pullReason =
+    repository?.operationState ||
+    (repository?.files.some((file) => file.status === 'conflicted')
+      ? 'Resolve existing conflicts before pulling.'
+      : repository?.pullUnavailableReason ||
+        (!target
+          ? 'Publish this branch or configure an upstream before pulling.'
+          : remote?.name !== target.remote
+            ? `This branch tracks ${target.remote}. Select ${target.remote} to pull its upstream.`
+            : ''));
+  const incoming = !!target && target.remote === remote?.name && (repository?.behind ?? 0) > 0;
+  const push = remote?.push;
+  const pushReason = !remote
+    ? 'Configure a Git remote before publishing.'
+    : !repository?.head
+      ? 'Create your first commit before publishing a branch.'
+      : !push
+        ? 'Switch to a local branch before pushing.'
+        : push.published && push.ahead === 0
+          ? 'No new commits to push. Commit your file changes first.'
+          : push.published && push.behind > 0
+            ? 'Pull incoming commits first. Resolve diverged histories externally before pushing.'
+            : '';
+  const canPush = !pushReason;
   return (
     <div className="repository-toolbar" inert={busy}>
       <Popover
@@ -115,32 +151,46 @@ export function RepositoryToolbar({
             ))}
           </select>
         )}
-        {repository?.upstream && (
-          <span className="sync-count">
-            <ArrowDown size={13} />
-            {repository.behind}
-            <ArrowUp size={13} />
-            {repository.ahead}
-          </span>
-        )}
-        <IconButton
-          icon={ArrowDown}
-          label={`Fetch ${remote?.name ?? 'remote'}`}
-          disabled={!remote || loading}
-          onClick={() => remote && onFetch(remote.name)}
-        />
         <Button
-          variant="primary"
-          onClick={() => remote && onPush(remote.name)}
-          disabled={!repository?.head || !remote || loading}
+          variant={incoming ? 'primary' : 'secondary'}
+          aria-label={
+            incoming
+              ? `Pull ${remote?.name} ${repository?.behind}`
+              : `Fetch ${remote?.name ?? 'remote'}`
+          }
+          disabled={!remote || loading || (incoming && !!pullReason)}
           title={
-            remote
-              ? `Push ${repository?.branch} to ${remote.pushUrl}`
-              : 'Configure a Git remote in your terminal to enable push'
+            incoming
+              ? pullReason ||
+                `Pull ${target?.remote}/${target?.branch.replace(/^refs\/heads\//, '')} · fast-forward only`
+              : `Check ${remote?.name ?? 'remote'} for new commits`
+          }
+          onClick={() => {
+            if (incoming) onPull();
+            else if (remote) onFetch(remote.name);
+          }}
+        >
+          {incoming ? <ArrowDown size={15} /> : <CloudDownload size={15} />}
+          <span>
+            {incoming ? 'Pull' : 'Fetch'} {remote?.name ?? 'remote'}
+          </span>
+          {incoming && <span className="sync-button-count">{repository?.behind}</span>}
+        </Button>
+        <Button
+          variant={canPush && !incoming ? 'primary' : 'secondary'}
+          onClick={() => remote && canPush && onPush(remote.name)}
+          disabled={!canPush || loading}
+          aria-label={push?.published ? `Push ${remote?.name}` : 'Publish branch'}
+          title={
+            pushReason ||
+            `${push?.published ? 'Push' : 'Publish'} ${push?.branch.replace(/^refs\/heads\//, '')} to ${remote?.pushUrl}`
           }
         >
           <ArrowUp size={15} />
-          <span>{repository?.upstream ? `Push ${remote?.name ?? ''}` : 'Publish branch'}</span>
+          <span>{push?.published ? `Push ${remote?.name}` : 'Publish branch'}</span>
+          {push?.published && push.ahead > 0 && (
+            <span className="sync-button-count">{push.ahead}</span>
+          )}
         </Button>
         <IconButton
           icon={RefreshCw}

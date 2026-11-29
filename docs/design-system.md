@@ -6,6 +6,8 @@
 
 保留 GitHub Desktop 的核心信息架构：顶部仓库／分支／同步；左侧 Changes / History；左下提交；右侧 Diff。原生系统标题栏负责窗口操作。
 
+应用标志采用紫色宝石轮廓与白色 Git 分支节点，避免只有立方体而缺少版本控制辨识度。`public/spinel.svg` 为统一源文件，应用栏与浏览器图标直接复用；Tauri 图标由同一 SVG 生成。Linux 菜单使用 `dev.spinel.git` 图标名，提供多尺寸 PNG 与 scalable SVG，保持菜单、Dock 和应用内标志一致。
+
 ## Tokens
 
 源文件为 `src/styles/tokens.css`，基础组件样式独立在 `src/styles/ui.css`，由组件库入口导入；工作区布局位于 `src/styles/app.css`。使用 CSS 变量：
@@ -43,6 +45,10 @@
 业务组件位于 `components/repository`：FileList / FileStatusBadge、CommitComposer、DiffViewer 等。业务组件接收数据与回调，不直接调用 invoke。
 
 BranchPicker 负责分支弹层、创建表单和携带改动确认；本地与远程分组使用相同菜单行，当前分支与 worktree 占用具有文字说明。长列表只在弹层内滚动；打开后聚焦搜索框，方向键导航可用分支，Escape 关闭并回到触发器。创建弹窗聚焦名称字段、实时校验；失败保留名称，可显式重新审核当前状态。异步任务进行时阻止直接关闭弹窗，保留独立的取消任务入口，等待 Git 停止后再退出。
+
+同步工具栏只保留一个 Fetch / Pull 按钮、Push 和本地刷新：所选远程为当前上游且有待拉取提交时强调 Pull 并显示数量，否则显示 Fetch；真正 Pull 会重新获取。Push 按所选远程判断，只有待推送提交且没有待拉取提交时启用，禁用提示说明原因；首次发布显示 Publish branch，空仓库要求先提交。数量直接放在对应按钮内，不另列 0 / 0 计数。PullFeedback 持久显示分叉、本地改动或未确认结果，分别提供 History / Changes 入口、折叠 Git 诊断、刷新和关闭按钮；长诊断在消息区域滚动，不遮住工作区。演示模式明确说明不会联系远程。
+
+拖动、缩放与重复窗口聚焦不触发仓库刷新。手动刷新或隐藏后恢复可见时，若内容 stateToken 未变，保留已有 Diff，避免闪烁；草稿与文件选择继续保留。
 
 ## 布局与状态
 

@@ -106,3 +106,47 @@ Tauri 原生窗口启动、IPC 实机联调、原生目录对话框、Linux 安�
 - TypeScript、生产构建、Prettier、两个 crate 的 Rust fmt、核心 all-targets Clippy（-D warnings）通过。
 - 浏览器实际检查浅／深主题分支弹层、新建表单、重复名称提示、远程携带确认、键盘导航与焦点。900×640 下弹层边界在窗口内，document 无水平溢出；临时尺寸和主题已恢复。开发期间批量改动曾触发 Vite 缓存的空模块与 HMR effect 依赖提示，失效缓存并完整重新加载后未出现新增错误。
 - 观察到原生 debug 二进制于本轮 IPC 接入后重新生成，并有新版本进程运行。当前环境没有原生窗口控制，因此不把浏览器演示或模拟网关测试描述为原生点击验收；真实 Git 写入在隔离临时仓库验证，没有切换用户项目的开发分支。
+
+## M3 · 仅快进 Pull（2026-11-29）
+
+接通当前分支上游解析、精确 fetch、ff-only 更新、结构化阻止与未确认结果，新增 Pull 数量、持久问题提示、Git 详情和 Changes / History 入口。原有草稿与文件选择在成功、冲突和失败后保留。
+
+- Rust：47 项测试全部通过，其中新增 14 项 Pull 临时仓库测试，使用本地 bare 远程和两个工作副本。覆盖不同本地／远程分支名称、覆盖 rebase / mergeOptions / autostash 默认配置、已是最新且本地领先、分叉拒绝、部分暂存保持、未重叠未暂存改动保留、重叠及 untracked / ignored 文件保护、缺失跟踪 ref、额外 fetch 映射隔离、上游与审核状态改变、未解决冲突、进行中操作、外部锁、网络错误、fetch 期间并发编辑、fetch 取消和 HEAD 已快进后 hook 超时的未确认结果。每次操作核对临时 fetch 引用已清理。
+- 前端：18 项测试全部通过，其中新增 7 项 Pull 流程测试。断言使用显示的上游与审核 token、成功刷新且保留草稿、分叉不报成功、冲突详情与 Changes 入口、保留文件选择、错误远程与缺失上游禁用、取消与未确认结果、网络失败后可重试及 up-to-date 反馈。
+- TypeScript、生产构建、Prettier、两个 crate 的 Rust fmt 和核心 all-targets Clippy（-D warnings）通过。
+- 浏览器实测工作区 Pull 按钮、数量、演示模式无网络写入提示，及浅／深主题、900×640 工具栏。独立临时视觉夹具渲染真实 PullFeedback 组件，检查分叉、本地冲突、折叠诊断与消息内滚动；长 remote 名称下 document 宽度仍为 900，操作区右边界为 888。夹具不会调用 Git，检查后移除；临时夹具热更新曾提示重复 createRoot，完整重新加载后交互正常，临时主题与尺寸已恢复。
+- 本次 Codex 执行环境仍没有 `cc`；Tauri cargo check 在编译 phf_macros / web_atoms 时因 linker cc not found 停止。没有启动旧原生二进制冒充新 IPC 验证，也没有在用户项目上实际执行 Pull。用户 Arch 宿主的原生构建与点击验收单独进行。
+
+## Arch 宿主 Release 交付（2026-11-29）
+
+用户明确要求可使用的软件包后，发现当前 Distrobox 环境已有 host-spawn，成功使用宿主的 cc、GTK 3.24.52、WebKitGTK 2.54.3 和 Rust 1.100.1 完成本机 Release 构建。此前缺 cc 仅为容器环境限制，不再阻止宿主打包。
+
+- 宿主执行 `CARGO_BUILD_JOBS=4 pnpm tauri build --bundles appimage` 成功，优化编译约 3 分 47 秒，包含当前本地源码与最新 Pull IPC。
+- 交付目录 `releases/`：约 3.9 MiB 的原生 ELF、1.7 MiB 原生 tar.gz、100.20 MiB AppImage，以及构建信息与 SHA256SUMS。原生 ELF 为已剥离的 x86-64 Linux 程序，ldd 在宿主解析全部依赖，没有 not found。
+- AppImage 的 runtime version 检查通过；tar 文件目录与执行权限正确，三份交付文件 SHA256 校验全部通过。
+- 宿主 Git 2.56.1 下重新运行全部 47 项核心测试，均通过；前端生产构建通过。新增打包脚本经过 bash -n 与实际交付整理验证，产物目录已忽略。
+- 软件包仅交付到本地，没有上传 GitHub 或安装到系统目录。本轮验证为原生编译、链接依赖与包完整性，不冒充原生窗口自动点击验收；宿主构建的二进制没有宣称兼容所有较旧 Linux 发行版。
+
+## 本机用户安装与菜单入口（2026-11-29）
+
+用户要求安装后，已将上述原生版安装到 `/home/allen/.local/opt/spinelgit/spinel-git`，并保存 BUILD-INFO.txt。安装文件 SHA256 与交付的 release 一致，权限为 755；安装过程无需 root。
+
+已创建用户菜单入口 `~/.local/share/applications/dev.spinel.git.desktop`，配置名称、中文说明、Development / RevisionControl 分类、关键词、绝对 Exec / TryExec 和 StartupWMClass；32 / 128 / 256px 图标位于用户 hicolor 目录。desktop-file-validate 通过，桌面数据库和图标缓存已刷新，宿主 GioUnix / Gio 查询确认应用可见、已注册且可执行路径正确。验证没有启动应用或执行仓库写入，也不代表原生窗口点击验收。
+
+## 同步按钮与窗口刷新修复（2026-11-29）
+
+Fetch / Pull 合并为一个随已知远程状态切换的按钮，移除独立的 0 / 0 计数。Push 根据所选 remote 的目标与待推送提交判断；已同步、落后和空仓库禁用，后端也拒绝无新提交的推送。首次发布已有提交的分支仍可用，配置了不同名称上游时推送到实际上游分支。
+
+- 宿主核心测试共 51 项全部通过；新增 4 项真实临时仓库测试，覆盖已同步和仅未提交文件时拒绝 Push、多个 remote 独立计数、不同本地／上游名称的推送目标、没有首个提交的空仓库。核心 all-targets Clippy（-D warnings）通过。
+- 前端共 24 项测试全部通过；新增 6 项覆盖 Push 禁用与所选 remote、Fetch → Pull → Fetch、focus / blur / resize 不刷新、隐藏恢复可见才刷新、内容未变保留 Diff，以及空仓库不能发布。重复窗口事件后草稿与勾选状态保持。
+- 浏览器实际渲染完整工作区及临时同步状态夹具，验证 Push 启用／禁用、首次发布、空仓库、Fetch / Pull 切换，浅色和深色主题，以及 900×640 工具栏无操作按钮挤出。夹具仅改变本地展示状态，不调用真实 Git，检查后移除并恢复窗口尺寸。
+- Arch / SpinelOS 宿主完成 TypeScript 检查、前端生产构建、Tauri Release 编译与 AppImage 打包。更新本地 `releases/` 的原生二进制、压缩包和 SHA256 校验文件，并原子替换本机用户安装的可执行文件；更新不终止已打开的应用，退出后从菜单重开使用新版。
+- 原生窗口移动没有可用的自动化控制，因此实际拖动体验仍需用户重开新版确认；本轮验证覆盖相关事件回归、浏览器渲染与原生构建，没有将其描述为原生窗口点击验收。
+
+## 应用图标统一（2026-11-29）
+
+截图中的立方体与现有 SVG / PNG 一致，属于早期图案本身，未发现桌面入口缺图。替换为紫色宝石与白色 Git 分支节点，并让应用栏直接复用 `public/spinel.svg`，移除独立 CSS 立方体。
+
+- Tauri CLI 从统一 SVG 生成 PNG / ICO / ICNS；检查 32 / 64 / 128 / 256 / 512px PNG 尺寸、8 位 RGBA 和透明背景格式。浏览器实际检查应用栏在浅／深主题下的渲染，并恢复原主题；前端 24 项测试通过。
+- 原生 Release 与 AppImage 重新构建，交付文件重新生成 SHA256；本机用户安装同步更新可执行文件、五种尺寸 PNG 与 scalable SVG，刷新桌面和 hicolor 缓存。既有窗口不被强制关闭，重新启动应用后使用新的内嵌资源。
+- 本轮仅修改品牌资产与显示复用，Git 核心沿用上一轮 51 项测试结果；不将浏览器渲染或图标文件检查描述为原生 Dock 点击验收。

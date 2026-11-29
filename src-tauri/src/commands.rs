@@ -1,7 +1,8 @@
 use serde::{Deserialize, Serialize};
 use spinel_git_core::{
     Branch, BranchOutcome, ChangedFile, Commit, CommitRequest, CreateBranchRequest,
-    OperationContext, Repository, Snapshot, SwitchBranchRequest,
+    OperationContext, PullRequest, PullTarget, PushTarget, Repository, Snapshot,
+    SwitchBranchRequest,
 };
 use std::{collections::HashMap, sync::Mutex};
 use tauri::State;
@@ -53,6 +54,7 @@ impl From<Commit> for CommitDto {
 pub struct RemoteDto {
     name: String,
     push_url: String,
+    push: Option<PushTargetDto>,
 }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -64,6 +66,8 @@ pub struct SnapshotDto {
     files: Vec<FileDto>,
     commits: Vec<CommitDto>,
     upstream: Option<String>,
+    pull_target: Option<PullTargetDto>,
+    pull_unavailable_reason: Option<String>,
     ahead: u64,
     behind: u64,
     head: Option<String>,
@@ -83,6 +87,8 @@ impl From<Snapshot> for SnapshotDto {
             files: repo.files.into_iter().map(Into::into).collect(),
             commits: repo.commits.into_iter().map(Into::into).collect(),
             upstream: repo.upstream,
+            pull_target: repo.pull_target.map(Into::into),
+            pull_unavailable_reason: repo.pull_unavailable_reason,
             ahead: repo.ahead,
             behind: repo.behind,
             head: repo.head,
@@ -96,6 +102,7 @@ impl From<Snapshot> for SnapshotDto {
                 .map(|remote| RemoteDto {
                     name: remote.name,
                     push_url: remote.push_url,
+                    push: remote.push.map(Into::into),
                 })
                 .collect(),
         }
@@ -353,4 +360,83 @@ pub async fn create_branch(
             .map(Into::into)
     })
     .await
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct PullTargetDto {
+    remote: String,
+    branch: String,
+    reference: String,
+}
+impl From<PullTarget> for PullTargetDto {
+    fn from(target: PullTarget) -> Self {
+        Self {
+            remote: target.remote,
+            branch: target.branch,
+            reference: target.reference,
+        }
+    }
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PullInput {
+    expected_state: String,
+    target: PullTargetDto,
+}
+#[derive(Serialize)]
+pub struct PullResult {
+    status: String,
+    head: Option<String>,
+    commits: u64,
+    message: String,
+    details: Option<String>,
+    reason: Option<String>,
+}
+#[tauri::command]
+pub async fn pull_remote(
+    root: String,
+    request: PullInput,
+    operation_id: String,
+    tasks: State<'_, Tasks>,
+) -> Result<PullResult, String> {
+    task(tasks, operation_id, move |context| {
+        let result = Repository::open(&root)?.pull(
+            &PullRequest {
+                expected_state: request.expected_state,
+                target: PullTarget {
+                    remote: request.target.remote,
+                    branch: request.target.branch,
+                    reference: request.target.reference,
+                },
+            },
+            &context,
+        )?;
+        Ok(PullResult {
+            status: result.status,
+            head: result.head,
+            commits: result.commits,
+            message: result.message,
+            details: result.details,
+            reason: result.reason,
+        })
+    })
+    .await
+}
+
+#[derive(Serialize)]
+pub struct PushTargetDto {
+    branch: String,
+    published: bool,
+    ahead: u64,
+    behind: u64,
+}
+impl From<PushTarget> for PushTargetDto {
+    fn from(target: PushTarget) -> Self {
+        Self {
+            branch: target.branch,
+            published: target.published,
+            ahead: target.ahead,
+            behind: target.behind,
+        }
+    }
 }

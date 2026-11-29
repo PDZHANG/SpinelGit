@@ -58,6 +58,29 @@ export interface BranchOutcome {
   confirmed: boolean;
   warning: string | null;
 }
+export interface PullTarget {
+  remote: string;
+  branch: string;
+  reference: string;
+}
+export interface PullRequest {
+  expectedState: string;
+  target: PullTarget;
+}
+export interface PullOutcome {
+  status: 'updated' | 'up-to-date' | 'blocked' | 'unconfirmed';
+  head: string | null;
+  commits: number;
+  message: string;
+  details: string | null;
+  reason: 'diverged' | 'local-changes' | 'git-error' | 'uncertain' | null;
+}
+export interface PushTarget {
+  branch: string;
+  published: boolean;
+  ahead: number;
+  behind: number;
+}
 
 export interface RepositorySnapshot {
   root: string;
@@ -67,6 +90,8 @@ export interface RepositorySnapshot {
   files: ChangedFile[];
   commits: Commit[];
   upstream: string | null;
+  pullTarget: PullTarget | null;
+  pullUnavailableReason: string | null;
   ahead: number;
   behind: number;
   head: string | null;
@@ -74,7 +99,7 @@ export interface RepositorySnapshot {
   operationState: string | null;
   authorName: string;
   authorEmail: string;
-  remotes: { name: string; pushUrl: string }[];
+  remotes: { name: string; pushUrl: string; push: PushTarget | null }[];
 }
 
 export interface GitGateway {
@@ -84,6 +109,7 @@ export interface GitGateway {
   commitFiles(root: string, commit: string): Promise<ChangedFile[]>;
   commit(root: string, request: CommitRequest, operationId: string): Promise<CommitOutcome>;
   fetch(root: string, remote: string, operationId: string): Promise<void>;
+  pull(root: string, request: PullRequest, operationId: string): Promise<PullOutcome>;
   push(root: string, remote: string, expectedHead: string, operationId: string): Promise<string>;
   cancel(operationId: string): Promise<boolean>;
   configureIdentity(root: string, name: string, email: string): Promise<void>;

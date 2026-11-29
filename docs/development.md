@@ -57,7 +57,7 @@ Vite 报 `Found another Vite dev process for this project` 时，表示重复启
 
 `pnpm dev` 是浏览器演示；没有本地 Git 权限，不能打开本机仓库。`pnpm tauri dev` 才是原生程序；目录选择由 dialog 插件提供，Git 请求由 Rust 处理。IPC 失败时不会自动切到演示数据。
 
-原生端首次进入欢迎页，打开仓库后记住路径。已开放真实文件级提交、Fetch 和 Push；缺少作者时在 Preferences 配置当前仓库身份。首版 UI 文字先用英文，中文路径受支持；完整本地化待后续确定。
+原生端首次进入欢迎页，打开仓库后记住路径。已开放真实文件级提交、分支管理、Fetch、Push 和仅快进 Pull；缺少作者时在 Preferences 配置当前仓库身份。首版 UI 文字先用英文，中文路径受支持；完整本地化待后续确定。
 
 ## 检查
 
@@ -86,10 +86,30 @@ CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld cargo test \
 
 `pnpm tauri build` 默认生成 AppImage。Arch 优先验证 release 可执行文件与 AppImage；原生 pacman 包另行规划。Debian 包可显式使用 `pnpm tauri build --bundles deb`。WebView 和系统 Git 是运行依赖；AppImage 不应被描述为在所有 Linux 发行版都无依赖运行。必须在目标系统安装测试后声明兼容范围。
 
+生成本机使用的交付文件：
+
+```bash
+source "$HOME/.cargo/env" # 仅在 cargo 尚未加入 PATH 时需要
+pnpm package:linux
+```
+
+输出位于项目 `releases/`：可直接运行的 `spinel-git`、AppImage、较小的原生 `.tar.gz`、构建信息和 SHA256SUMS。本机直接运行 `releases/spinel-git`，或解压压缩包后运行 `SpinelGit/spinel-git`，不需要 pnpm、Cargo 或开发服务器；它使用已安装的 Git、GTK 3 和 WebKitGTK 4.1。AppImage 已设置执行权限，可双击运行。文件为本机当前源码构建，包括尚未提交的功能；产物不提交到 Git，也不自动上传。
+
+如果 Codex 在 Distrobox 容器中缺少 C 工具链，而 Arch 宿主依赖已经齐全，可使用现有的 `host-spawn` 在宿主构建，不必在容器里重装依赖：
+
+```bash
+host-spawn -no-pty -cwd /home/allen/Code/SpinelGit bash -lc \
+  'source /home/allen/.cargo/env; CARGO_BUILD_JOBS=4 pnpm package:linux'
+```
+
+这需要环境已有宿主命令入口。已手动完成同版本 release 和 AppImage 构建时，可用 `bash scripts/package-linux.sh --skip-build` 仅整理交付文件；正常使用默认命令会先重新构建。
+
+本机用户安装位于 `~/.local/opt/spinelgit/spinel-git`，构建信息保存在同目录。应用菜单入口为 `~/.local/share/applications/dev.spinel.git.desktop`，图标安装到用户 hicolor 主题的 32 / 64 / 128 / 256 / 512px 和 scalable 目录。菜单启动命令使用安装后的绝对路径，不依赖项目目录、shell PATH 或开发服务器。应用菜单搜索 **SpinelGit** 即可启动；后续更新替换二进制与图标、刷新缓存，并保留相同入口。
+
 ## 已知限制
 
 - 用户已确认 Arch 本机正常启动；本轮写入流程由核心仓库测试与前端模拟网关测试覆盖，原生 UI 自动点击不可用。
-- 分支写入、Pull、克隆和历史分页仍在计划中。
+- 克隆、最近仓库列表和历史分页仍在计划中。
 - Git 输出大于 2 MiB 明确失败；未跟踪文件大于 512 KiB 不预览。
 - Diff 首批 2000 行，可按需继续加载；没有文件列表虚拟化，超大仓库支持仍待测量。
 - 非 UTF-8 文件／路径不做无损展示；二进制仅提示，尚无图片对比。

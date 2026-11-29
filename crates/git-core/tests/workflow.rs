@@ -465,3 +465,166 @@ fn signing_failure_preserves_original_index_and_head() {
     assert_eq!(fs::read(f.0.join(".git/index")).unwrap(), index);
     assert_eq!(f.repo().head(), head);
 }
+
+#[test]
+fn push_refuses_when_only_uncommitted_changes_exist_or_remote_is_up_to_date() {
+    let f = Fixture::new();
+    f.seed();
+    let remote = f.0.join(".git/origin.git");
+    f.git(&["init", "--bare", remote.to_str().unwrap()]);
+    f.git(&["remote", "add", "origin", remote.to_str().unwrap()]);
+    let head = f.repo().head().unwrap();
+    f.repo()
+        .push("origin", &head, &OperationContext::default())
+        .unwrap();
+    let snapshot = f.repo().snapshot().unwrap();
+    let target = snapshot.remotes[0].push.as_ref().unwrap();
+    assert!(target.published);
+    assert_eq!((target.ahead, target.behind), (0, 0));
+    assert!(
+        f.repo()
+            .push("origin", &head, &OperationContext::default())
+            .unwrap_err()
+            .contains("No new commits")
+    );
+    f.write("selected.txt", "uncommitted staged\n");
+    f.git(&["add", "selected.txt"]);
+    f.write("selected.txt", "uncommitted working\n");
+    let index = fs::read(f.0.join(".git/index")).unwrap();
+    assert!(
+        f.repo()
+            .push("origin", &head, &OperationContext::default())
+            .unwrap_err()
+            .contains("No new commits")
+    );
+    assert_eq!(fs::read(f.0.join(".git/index")).unwrap(), index);
+    assert_eq!(f.repo().head().unwrap(), head);
+}
+
+#[test]
+fn push_availability_is_specific_to_the_selected_remote() {
+    let f = Fixture::new();
+    f.seed();
+    for name in ["origin", "backup"] {
+        let remote = f.0.join(format!(".git/{name}.git"));
+        f.git(&["init", "--bare", remote.to_str().unwrap()]);
+        f.git(&["remote", "add", name, remote.to_str().unwrap()]);
+        f.repo()
+            .push(
+                name,
+                &f.repo().head().unwrap(),
+                &OperationContext::default(),
+            )
+            .unwrap();
+    }
+    f.write("selected.txt", "new local commit\n");
+    f.git(&["commit", "-am", "New work"]);
+    let head = f.repo().head().unwrap();
+    f.repo()
+        .push("origin", &head, &OperationContext::default())
+        .unwrap();
+    let s = f.repo().snapshot().unwrap();
+    assert_eq!(
+        s.remotes
+            .iter()
+            .find(|r| r.name == "origin")
+            .unwrap()
+            .push
+            .as_ref()
+            .unwrap()
+            .ahead,
+        0
+    );
+    assert_eq!(
+        s.remotes
+            .iter()
+            .find(|r| r.name == "backup")
+            .unwrap()
+            .push
+            .as_ref()
+            .unwrap()
+            .ahead,
+        1
+    );
+    assert!(
+        f.repo()
+            .push("origin", &head, &OperationContext::default())
+            .is_err()
+    );
+    f.repo()
+        .push("backup", &head, &OperationContext::default())
+        .unwrap();
+    assert_eq!(
+        f.repo()
+            .snapshot()
+            .unwrap()
+            .remotes
+            .iter()
+            .find(|r| r.name == "backup")
+            .unwrap()
+            .push
+            .as_ref()
+            .unwrap()
+            .ahead,
+        0
+    );
+}
+
+#[test]
+fn push_uses_the_configured_upstream_branch_instead_of_guessing_local_name() {
+    let f = Fixture::new();
+    f.seed();
+    let remote = f.0.join(".git/origin.git");
+    f.git(&["init", "--bare", remote.to_str().unwrap()]);
+    f.git(&["remote", "add", "origin", remote.to_str().unwrap()]);
+    f.repo()
+        .push(
+            "origin",
+            &f.repo().head().unwrap(),
+            &OperationContext::default(),
+        )
+        .unwrap();
+    f.git(&["switch", "-c", "feature/local", "--track", "origin/main"]);
+    f.write("selected.txt", "new work\n");
+    f.git(&["commit", "-am", "New work"]);
+    let head = f.repo().head().unwrap();
+    let target = f.repo().snapshot().unwrap().remotes.remove(0).push.unwrap();
+    assert_eq!(target.branch, "refs/heads/main");
+    assert_eq!(target.ahead, 1);
+    f.repo()
+        .push("origin", &head, &OperationContext::default())
+        .unwrap();
+    assert_eq!(
+        f.repo().snapshot().unwrap().upstream.as_deref(),
+        Some("origin/main")
+    );
+    assert_eq!(
+        f.git(&[
+            "--git-dir",
+            remote.to_str().unwrap(),
+            "for-each-ref",
+            "--format=%(refname)",
+            "refs/heads/"
+        ]),
+        "refs/heads/main\n"
+    );
+}
+
+#[test]
+fn unborn_repository_has_no_push_target_until_the_first_commit() {
+    let f = Fixture::new();
+    let remote = f.0.join(".git/origin.git");
+    f.git(&["init", "--bare", remote.to_str().unwrap()]);
+    f.git(&["remote", "add", "origin", remote.to_str().unwrap()]);
+    f.write("untracked.txt", "keep\n");
+    assert!(f.repo().snapshot().unwrap().remotes[0].push.is_none());
+    assert!(
+        f.repo()
+            .push("origin", "", &OperationContext::default())
+            .is_err()
+    );
+    assert_eq!(
+        fs::read_to_string(f.0.join("untracked.txt")).unwrap(),
+        "keep\n"
+    );
+}
