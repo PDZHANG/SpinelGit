@@ -27,6 +27,8 @@
 
 默认应用栏 46px、仓库工具栏 58px、页签 40px、文件行 42px，内容面水平内边距 14px。Diff 路径与范围选择共用一行，保留完整路径提示；代码工具栏 40px。通过收紧容器间距提高密度，不通过缩小字体适配小窗口。
 
+Changes 的右侧直接进入 Diff，移除装饰标题、口号和重复的 Review changes 标记；History 仅在选中提交后保留真实标题、作者和哈希。任务进度留在触发按钮内，使用统一 loading 转圈与 aria-busy；Fetch / Pull、Push、提交、分支和作者保存各自显示状态，其他按钮不显示无关动画。工具栏刷新位在任务期间替换为紧凑的取消图标，等待停止期间禁用；不插入横跨窗口的进度栏，开始／结束任务不改变工作区高度。错误、冲突和未确认结果继续使用必要提示。
+
 左下提交区保留标题、描述、提交按钮和必要阻止原因，去掉装饰标题、头像字母、重复的分支与提交策略文字。底栏左侧只显示当前仓库的 Git 提交用户名，点击打开作者设置；未配置时显示一个 Set commit author 入口。提交语义与目标分支保留在提交按钮提示中。
 
 History 提交列表为独立滚动区域，58px 固定行高、标题与作者单行省略并提供完整提示，只渲染可见行及少量缓冲行；角标表示已加载数量，有下一页时显示 +。滚动到底续载，同时提供加载／重试按钮；失败不清空已加载列表。方向键、Home / End 在列表内选择已加载提交；提交文件区保持可用高度。
@@ -35,16 +37,16 @@ History 提交列表为独立滚动区域，58px 固定行高、标题与作者�
 
 基础库位于 `src/components/ui`，通过统一 barrel 导出，暂不拆成独立 npm 包。达到第二个使用场景再提取组件，避免为一个按钮建立过度通用的配置体系。
 
-| 组件       | 职责与约定                                                      |
-| ---------- | --------------------------------------------------------------- |
-| Button     | primary / secondary / ghost；支持原生 button 属性和禁用态       |
-| IconButton | 必须提供 label，同时设置 aria-label 与 title                    |
-| Badge      | neutral / accent / success 语义提示                             |
-| Tabs       | 泛型 value；ARIA tablist、tab、tabpanel 关联；方向键与 Home/End |
-| Popover    | 原生 details/summary；点击外部和 Escape 关闭，保持自然 Tab 顺序 |
-| Dialog     | 原生 dialog；焦点约束、Escape、遮罩关闭、恢复触发位置           |
-| EmptyState | 图标、标题、说明与可选操作                                      |
-| 表单控件   | 统一 Input / Checkbox / SearchField 样式与标注规范              |
+| 组件       | 职责与约定                                                               |
+| ---------- | ------------------------------------------------------------------------ |
+| Button     | primary / secondary / ghost；支持原生 button 属性、禁用态与 loading 动画 |
+| IconButton | 必须提供 label，同时设置 aria-label 与 title                             |
+| Badge      | neutral / accent / success 语义提示                                      |
+| Tabs       | 泛型 value；ARIA tablist、tab、tabpanel 关联；方向键与 Home/End          |
+| Popover    | 原生 details/summary；点击外部和 Escape 关闭，保持自然 Tab 顺序          |
+| Dialog     | 原生 dialog；焦点约束、Escape、遮罩关闭、恢复触发位置                    |
+| EmptyState | 图标、标题、说明与可选操作                                               |
+| 表单控件   | 统一 Input / Checkbox / SearchField 样式与标注规范                       |
 
 业务组件位于 `components/repository`：FileList / FileStatusBadge、CommitComposer、DiffViewer 等。业务组件接收数据与回调，不直接调用 invoke。
 
@@ -67,4 +69,4 @@ BranchPicker 负责分支弹层、创建表单和携带改动确认；本地与�
 
 ## 组件迭代
 
-后续按实际使用提取 ToolbarSelect、TaskProgress、RepositoryMenu、BranchMenu、FormField。引入重型 UI 框架或编辑器需先说明实际需求与体积影响。
+后续按实际使用提取 ToolbarSelect、RepositoryMenu、BranchMenu、FormField。引入重型 UI 框架或编辑器需先说明实际需求与体积影响。

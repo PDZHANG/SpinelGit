@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowDown, ArrowUp, CloudDownload, RefreshCw } from 'lucide-react';
+import { ArrowDown, ArrowUp, CloudDownload, RefreshCw, X } from 'lucide-react';
 import { Button, IconButton } from '../ui';
 import type {
   BranchOutcome,
@@ -7,6 +7,7 @@ import type {
   SwitchBranchRequest,
   RepositorySnapshot,
 } from '../../domain/git';
+import type { OperationKind } from '../../hooks/useGitOperation';
 import { BranchPicker } from './BranchPicker';
 import { RepositoryPicker } from './RepositoryPicker';
 import type { KnownRepository } from '../../domain/git';
@@ -25,6 +26,8 @@ export function RepositoryToolbar({
   onPull,
   busy,
   cancelling,
+  operationKind,
+  operationLabel,
   demo,
   onCancel,
   onSwitchBranch,
@@ -44,6 +47,8 @@ export function RepositoryToolbar({
   onPull: () => void;
   busy: boolean;
   cancelling: boolean;
+  operationKind: OperationKind | undefined;
+  operationLabel: string;
   demo: boolean;
   onCancel: () => void;
   onSwitchBranch: (request: SwitchBranchRequest) => Promise<BranchOutcome>;
@@ -86,8 +91,13 @@ export function RepositoryToolbar({
               ? 'Pull incoming commits first. Resolve diverged histories externally before pushing.'
               : '';
   const canPush = !pushReason;
+  const receiving = operationKind === 'fetch' || operationKind === 'pull';
+  const pushing = operationKind === 'push';
+  const progressLabel = cancelling
+    ? 'Cancelling…'
+    : operationLabel.replace(' · fast-forward only', '');
   return (
-    <div className="repository-toolbar" inert={busy}>
+    <div className="repository-toolbar">
       <RepositoryPicker
         repository={repository}
         repositories={repositories}
@@ -104,7 +114,7 @@ export function RepositoryToolbar({
           key={repository.root}
           repository={repository}
           disabled={loading || busy || repositoryUnavailable}
-          busy={busy}
+          busy={operationKind === 'branch'}
           cancelling={cancelling}
           demo={demo}
           onCancel={onCancel}
@@ -121,6 +131,7 @@ export function RepositoryToolbar({
         {!!repository?.remotes.length && (
           <select
             className="remote-select"
+            disabled={busy || loading}
             aria-label="Remote"
             value={remote?.name}
             title={remote?.pushUrl}
@@ -135,12 +146,17 @@ export function RepositoryToolbar({
         )}
         <Button
           variant={incoming ? 'primary' : 'secondary'}
+          loading={receiving}
           aria-label={
-            incoming
-              ? `Pull ${remote?.name} ${repository?.behind}`
-              : `Fetch ${remote?.name ?? 'remote'}`
+            receiving
+              ? progressLabel
+              : incoming
+                ? `Pull ${remote?.name} ${repository?.behind}`
+                : `Fetch ${remote?.name ?? 'remote'}`
           }
-          disabled={!remote || loading || repositoryUnavailable || (incoming && !!pullReason)}
+          disabled={
+            busy || !remote || loading || repositoryUnavailable || (incoming && !!pullReason)
+          }
           title={
             incoming
               ? pullReason ||
@@ -152,34 +168,53 @@ export function RepositoryToolbar({
             else if (remote) onFetch(remote.name);
           }}
         >
-          {incoming ? <ArrowDown size={15} /> : <CloudDownload size={15} />}
+          {!receiving && (incoming ? <ArrowDown size={15} /> : <CloudDownload size={15} />)}
           <span>
-            {incoming ? 'Pull' : 'Fetch'} {remote?.name ?? 'remote'}
+            {receiving
+              ? progressLabel
+              : `${incoming ? 'Pull' : 'Fetch'} ${remote?.name ?? 'remote'}`}
           </span>
-          {incoming && <span className="sync-button-count">{repository?.behind}</span>}
+          {incoming && !receiving && (
+            <span className="sync-button-count">{repository?.behind}</span>
+          )}
         </Button>
         <Button
           variant={canPush && !incoming ? 'primary' : 'secondary'}
           onClick={() => remote && canPush && onPush(remote.name)}
-          disabled={!canPush || loading}
-          aria-label={push?.published ? `Push ${remote?.name}` : 'Publish branch'}
+          disabled={busy || !canPush || loading}
+          loading={pushing}
+          aria-label={
+            pushing ? progressLabel : push?.published ? `Push ${remote?.name}` : 'Publish branch'
+          }
           title={
             pushReason ||
             `${push?.published ? 'Push' : 'Publish'} ${push?.branch.replace(/^refs\/heads\//, '')} to ${remote?.pushUrl}`
           }
         >
-          <ArrowUp size={15} />
-          <span>{push?.published ? `Push ${remote?.name}` : 'Publish branch'}</span>
-          {push?.published && push.ahead > 0 && (
+          {!pushing && <ArrowUp size={15} />}
+          <span>
+            {pushing ? progressLabel : push?.published ? `Push ${remote?.name}` : 'Publish branch'}
+          </span>
+          {!pushing && push?.published && push.ahead > 0 && (
             <span className="sync-button-count">{push.ahead}</span>
           )}
         </Button>
-        <IconButton
-          icon={RefreshCw}
-          label="Refresh repository (Ctrl R)"
-          onClick={refresh}
-          disabled={loading || !repository}
-        />
+        {busy && operationKind !== 'identity' ? (
+          <IconButton
+            icon={X}
+            label={cancelling ? 'Cancelling operation' : 'Cancel'}
+            title={cancelling ? 'Waiting for Git to stop safely' : 'Cancel current operation'}
+            disabled={cancelling}
+            onClick={onCancel}
+          />
+        ) : (
+          <IconButton
+            icon={RefreshCw}
+            label="Refresh repository (Ctrl R)"
+            onClick={refresh}
+            disabled={busy || loading || !repository}
+          />
+        )}
       </div>
     </div>
   );

@@ -1367,3 +1367,54 @@ it('retains both repository drafts in memory even if all persistent writes fail'
     spy.mockRestore();
   }
 });
+
+describe('compact operation feedback', () => {
+  it.each([
+    ['fetch', 'Fetch origin', 'Fetching origin…'],
+    ['push', 'Publish branch', 'Pushing to origin…'],
+  ] as const)(
+    'keeps %s feedback on its button and leaves cancellation accessible',
+    async (kind, idleLabel, busyLabel) => {
+      let reject!: (reason: string) => void;
+      gateway[kind].mockImplementation(
+        () =>
+          new Promise((_, fail) => {
+            reject = fail;
+          }),
+      );
+      gateway.cancel.mockResolvedValue(true);
+      await workspace();
+      fireEvent.change(screen.getByRole('textbox', { name: 'Commit summary' }), {
+        target: { value: 'Retain my draft' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: idleLabel }));
+      const active = await screen.findByRole('button', { name: busyLabel });
+      expect(active.getAttribute('aria-busy')).toBe('true');
+      expect(active.querySelector('.spinning')).toBeTruthy();
+      expect(document.querySelector('.operation-banner')).toBeNull();
+      expect(document.querySelector('.content-heading')).toBeNull();
+      expect(screen.queryByText('A little progress, ready to commit.')).toBeNull();
+      expect(document.querySelector('.repository-toolbar')!.hasAttribute('inert')).toBe(false);
+      const commit = screen.getByRole('button', { name: 'Commit 2 files' }) as HTMLButtonElement;
+      expect(commit.disabled).toBe(true);
+      expect(commit.getAttribute('aria-busy')).toBeNull();
+      expect((screen.getByRole('combobox', { name: 'Remote' }) as HTMLSelectElement).disabled).toBe(
+        true,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      const cancelling = await screen.findByRole('button', { name: 'Cancelling…' });
+      expect(cancelling.getAttribute('aria-busy')).toBe('true');
+      expect(
+        (screen.getByRole('button', { name: 'Cancelling operation' }) as HTMLButtonElement)
+          .disabled,
+      ).toBe(true);
+      reject('Operation cancelled.');
+      await screen.findByText('Operation cancelled.');
+      await screen.findByRole('button', { name: idleLabel });
+      expect(
+        (screen.getByRole('textbox', { name: 'Commit summary' }) as HTMLInputElement).value,
+      ).toBe('Retain my draft');
+      expect(screen.getByRole('button', { name: 'Refresh repository (Ctrl R)' })).toBeTruthy();
+    },
+  );
+});

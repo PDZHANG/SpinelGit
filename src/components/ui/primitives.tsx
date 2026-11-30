@@ -1,12 +1,27 @@
 import { useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
-import { X, type LucideIcon } from 'lucide-react';
+import { LoaderCircle, X, type LucideIcon } from 'lucide-react';
 
 export function Button({
   variant = 'secondary',
   className = '',
+  loading = false,
+  children,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'ghost' }) {
-  return <button type="button" className={`button button--${variant} ${className}`} {...props} />;
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: 'primary' | 'secondary' | 'ghost';
+  loading?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      className={`button button--${variant} ${className}`}
+      aria-busy={loading || undefined}
+      {...props}
+    >
+      {loading && <LoaderCircle size={16} className="spinning" aria-hidden="true" />}
+      {children}
+    </button>
+  );
 }
 
 export function IconButton({

@@ -1,16 +1,22 @@
 import { useRef, useState } from 'react';
 import { git } from '../services/git';
 
+export type OperationKind = 'commit' | 'fetch' | 'push' | 'pull' | 'branch' | 'identity';
+
 export function useGitOperation() {
   const active = useRef<string | null>(null);
-  const [label, setLabel] = useState('');
+  const [task, setTask] = useState<{ kind: OperationKind; label: string } | null>(null);
   const [error, setError] = useState('');
   const [cancelling, setCancelling] = useState(false);
-  async function run<T>(label: string, action: (id: string) => Promise<T>): Promise<T> {
+  async function run<T>(
+    kind: OperationKind,
+    label: string,
+    action: (id: string) => Promise<T>,
+  ): Promise<T> {
     if (active.current) throw new Error('Wait for the current operation to finish.');
     const id = crypto.randomUUID();
     active.current = id;
-    setLabel(label);
+    setTask({ kind, label });
     setError('');
     setCancelling(false);
     try {
@@ -20,7 +26,7 @@ export function useGitOperation() {
       throw reason;
     } finally {
       active.current = null;
-      setLabel('');
+      setTask(null);
       setCancelling(false);
     }
   }
@@ -33,9 +39,10 @@ export function useGitOperation() {
     }
   }
   return {
-    busy: !!label,
+    busy: !!task,
+    kind: task?.kind,
     isBusy: () => active.current !== null,
-    label,
+    label: task?.label ?? '',
     error,
     cancelling,
     run,

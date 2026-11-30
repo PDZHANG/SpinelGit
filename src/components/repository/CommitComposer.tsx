@@ -1,4 +1,4 @@
-import { ArrowRight, GitCommitHorizontal, LoaderCircle } from 'lucide-react';
+import { ArrowRight, GitCommitHorizontal } from 'lucide-react';
 import { Button, Input, TextArea } from '../ui';
 
 export function CommitComposer({
@@ -11,6 +11,8 @@ export function CommitComposer({
   onSubmit,
   demo,
   busy,
+  submitting,
+  cancelling,
   blockedReason,
   blockedMessage,
 }: {
@@ -23,6 +25,8 @@ export function CommitComposer({
   onSubmit: () => void;
   demo: boolean;
   busy: boolean;
+  submitting: boolean;
+  cancelling: boolean;
   blockedReason: string;
   blockedMessage: string;
 }) {
@@ -54,6 +58,7 @@ export function CommitComposer({
       />
       <Button
         type="submit"
+        loading={submitting}
         variant="primary"
         disabled={!count || !summary.trim() || busy || !!blockedReason}
         title={
@@ -63,10 +68,12 @@ export function CommitComposer({
               `Commit all current changes in the selected files to ${branch}. Unselected staged content is preserved.`
         }
       >
-        {busy ? <LoaderCircle size={17} className="spinning" /> : <GitCommitHorizontal size={17} />}
+        {!submitting && <GitCommitHorizontal size={17} />}
         <span>
-          {busy
-            ? 'Working…'
+          {submitting
+            ? cancelling
+              ? 'Cancelling…'
+              : 'Creating commit…'
             : demo
               ? `Preview commit · ${count} ${count === 1 ? 'file' : 'files'}`
               : `Commit ${count} ${count === 1 ? 'file' : 'files'}`}

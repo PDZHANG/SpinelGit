@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { Check, ChevronDown, GitBranch, GitFork, Info, Plus } from 'lucide-react';
+import { Check, ChevronDown, GitBranch, GitFork, Info, Plus, LoaderCircle } from 'lucide-react';
 import type {
   Branch,
   BranchOutcome,
@@ -154,10 +154,16 @@ export function BranchPicker({
         trigger={
           <>
             <span className="toolbar-icon">
-              <GitBranch size={20} strokeWidth={1.6} />
+              {busy ? (
+                <LoaderCircle size={20} className="spinning" />
+              ) : (
+                <GitBranch size={20} strokeWidth={1.6} />
+              )}
             </span>
             <span className="toolbar-label">
-              <small>Current branch</small>
+              <small>
+                {busy ? (cancelling ? 'Cancelling…' : 'Updating branch…') : 'Current branch'}
+              </small>
               <strong title={repository.branch}>{repository.branch}</strong>
             </span>
             <ChevronDown size={15} />
@@ -372,11 +378,12 @@ export function BranchPicker({
               <Button
                 type="submit"
                 variant="primary"
+                loading={busy}
                 disabled={
                   busy || !!validation || !baseHead || (!!creation.files.length && !carry) || demo
                 }
               >
-                {busy ? 'Creating branch…' : 'Create branch'}
+                {busy ? (cancelling ? 'Cancelling…' : 'Creating branch…') : 'Create branch'}
               </Button>
             </div>
           </form>
@@ -422,12 +429,13 @@ export function BranchPicker({
               </Button>
               <Button
                 variant="primary"
+                loading={busy}
                 disabled={busy || demo}
                 onClick={() => {
                   void switchTo(destination.branch, destination.repository, true);
                 }}
               >
-                {busy ? 'Switching…' : 'Bring changes and switch'}
+                {busy ? (cancelling ? 'Cancelling…' : 'Switching…') : 'Bring changes and switch'}
               </Button>
             </div>
           </>

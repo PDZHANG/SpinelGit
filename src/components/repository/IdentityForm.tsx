@@ -5,10 +5,12 @@ import { Button, Input } from '../ui';
 export function IdentityForm({
   repository,
   disabled,
+  saving,
   onSave,
 }: {
   repository: RepositorySnapshot;
   disabled: boolean;
+  saving: boolean;
   onSave: (name: string, email: string) => Promise<void>;
 }) {
   const [name, setName] = useState(repository.authorName);
@@ -76,10 +78,11 @@ export function IdentityForm({
         </span>
         <Button
           type="submit"
+          loading={saving}
           variant="primary"
           disabled={disabled || !name.trim() || !email.trim()}
         >
-          Save author
+          {saving ? 'Saving author…' : 'Save author'}
         </Button>
       </div>
     </form>

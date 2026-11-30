@@ -1,16 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  CheckCheck,
-  Command,
-  FolderGit2,
-  FolderOpen,
-  History,
-  Info,
-  LoaderCircle,
-  Moon,
-  Sun,
-  X,
-} from 'lucide-react';
+import { Command, FolderGit2, FolderOpen, History, Info, Moon, Sun, X } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -184,7 +173,7 @@ export default function App() {
     }
     setWarning('');
     try {
-      const outcome = await operation.run('Creating commit…', (id) =>
+      const outcome = await operation.run('commit', 'Creating commit…', (id) =>
         git.commit(
           repository.root,
           { paths: [...checked], summary, description, expectedState: repository.stateToken },
@@ -211,6 +200,7 @@ export default function App() {
     }
     try {
       await operation.run(
+        kind,
         kind === 'push' ? `Pushing to ${remote}…` : `Fetching ${remote}…`,
         (id) =>
           kind === 'push'
@@ -241,6 +231,7 @@ export default function App() {
     setPullFeedback(null);
     try {
       const outcome = await operation.run(
+        'pull',
         `Pulling ${repository.pullTarget.remote}… · fast-forward only`,
         (id) =>
           git.pull(
@@ -267,6 +258,7 @@ export default function App() {
     setPullFeedback(null);
     try {
       const outcome = await operation.run(
+        'branch',
         'name' in request ? 'Creating branch…' : 'Switching branch…',
         (id) =>
           'name' in request
@@ -293,7 +285,7 @@ export default function App() {
       throw new Error('Open a local repository to configure its author.');
     if (loading || unavailable[repository.root])
       throw new Error('Wait for the repository to be available before saving its author.');
-    await operation.run('Saving author…', () =>
+    await operation.run('identity', 'Saving author…', () =>
       git.configureIdentity(repository.root, name, email),
     );
     refresh();
@@ -378,6 +370,8 @@ export default function App() {
         }}
         busy={operation.busy}
         cancelling={operation.cancelling}
+        operationKind={operation.kind}
+        operationLabel={operation.label}
         demo={git.mode === 'demo'}
         onCancel={() => {
           void operation.cancel();
@@ -422,25 +416,6 @@ export default function App() {
         </div>
       )}
 
-      {operation.busy && (
-        <div className="operation-banner" role="status">
-          <LoaderCircle size={16} className="spinning" />
-          <span>
-            {operation.cancelling ? 'Cancelling… Waiting for Git to stop safely.' : operation.label}
-          </span>
-          {operation.label !== 'Saving author…' && (
-            <Button
-              variant="ghost"
-              disabled={operation.cancelling}
-              onClick={() => {
-                void operation.cancel();
-              }}
-            >
-              Cancel
-            </Button>
-          )}
-        </div>
-      )}
       {operation.error && (
         <div className="operation-error" role="alert">
           <Info size={16} />
@@ -578,33 +553,30 @@ export default function App() {
                 }}
                 demo={git.mode === 'demo'}
                 busy={operation.busy}
+                submitting={operation.kind === 'commit'}
+                cancelling={operation.cancelling}
                 blockedReason={blockedReason}
                 blockedMessage={blockedReason === identityReason ? '' : blockedReason}
               />
             ) : null}
           </aside>
           <div className="content-panel">
-            <div className="content-heading">
-              <div>
-                <h1>
-                  {tab === 'changes'
-                    ? 'A little progress, ready to commit.'
-                    : (commit?.summary ?? 'Your project, over time.')}
-                </h1>
-                <p>
-                  {tab === 'changes'
-                    ? 'Review your changes and make something good.'
-                    : commit
-                      ? `${commit.author} · ${new Date(commit.timestamp * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} · ${commit.id.slice(0, 7)}`
-                      : 'Select a commit to explore its changes.'}
-                </p>
+            {tab === 'history' && commit && (
+              <div className="content-heading">
+                <div>
+                  <h1>{commit.summary}</h1>
+                  <p>
+                    {commit.author} ·{' '}
+                    {new Date(commit.timestamp * 1000).toLocaleDateString('en-US', {
+                      month: 'short',
+                      day: 'numeric',
+                      year: 'numeric',
+                    })}{' '}
+                    · {commit.id.slice(0, 7)}
+                  </p>
+                </div>
               </div>
-              {tab === 'changes' && (
-                <span className="review-badge">
-                  <CheckCheck size={15} /> Review changes
-                </span>
-              )}
-            </div>
+            )}
             <DiffViewer
               file={selected}
               patch={diff.patch}
@@ -738,6 +710,7 @@ export default function App() {
           <IdentityForm
             repository={repository}
             disabled={operation.busy || loading || !!unavailable[repository.root]}
+            saving={operation.kind === 'identity'}
             onSave={saveIdentity}
           />
         )}

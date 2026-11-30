@@ -359,7 +359,7 @@ summary > svg:last-child {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: 0 14px 12px;
+  padding: 12px 14px;
 }
 .content-heading {
   display: flex;
@@ -381,14 +381,6 @@ summary > svg:last-child {
   font-size: var(--font-size-sm);
   margin: 0;
   line-height: 17px;
-}
-.review-badge {
-  font-size: var(--font-size-xs);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--text-muted);
-  white-space: nowrap;
 }
 .diff-viewer {
   flex: 1;
@@ -641,14 +633,6 @@ summary > svg:last-child {
   color: var(--text-secondary);
   padding: 80px 20px;
   font-size: var(--font-size-md);
-}
-.spinning {
-  animation: spin 1s linear infinite;
-}
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 .status-bar {
   min-height: 26px;
@@ -925,9 +909,6 @@ summary > svg:last-child {
     padding-left: 12px;
     padding-right: 12px;
   }
-  .review-badge {
-    display: none;
-  }
   .branch-picker {
     min-width: 180px;
   }
@@ -965,7 +946,6 @@ summary > svg:last-child {
 }
 
 /* Repository write workflow */
-.operation-banner,
 .operation-error,
 .operation-warning {
   display: flex;
@@ -976,12 +956,6 @@ summary > svg:last-child {
   font-size: var(--font-size-md);
   flex-shrink: 0;
 }
-.operation-banner {
-  background: var(--accent-soft);
-  color: var(--accent-text);
-  min-height: 43px;
-}
-.operation-banner > span,
 .operation-warning > span {
   flex: 1;
 }
