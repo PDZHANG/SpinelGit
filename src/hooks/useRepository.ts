@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ChangedFile, DiffScope, KnownRepository, RepositorySnapshot } from '../domain/git';
 import { git } from '../services/git';
+import { watchWindowFocus } from '../services/windowFocus';
 import {
   MAX_RECENT_REPOSITORIES,
   lastRepositoryStorageKey,
@@ -32,7 +33,13 @@ function initialWorkspace() {
   }
 }
 
-export function useRepository() {
+export const ACTIVATION_REFRESH_DELAY = 300;
+const notBusy = () => false;
+
+export function useRepository({
+  busy = false,
+  isBusy = notBusy,
+}: { busy?: boolean; isBusy?: () => boolean } = {}) {
   const [initial] = useState(initialWorkspace);
   const [repositories, setRepositories] = useState(initial.repositories);
   const catalog = useRef(initial.repositories);
@@ -46,6 +53,14 @@ export function useRepository() {
   const [persistenceWarning, setPersistenceWarning] = useState(initial.warning);
   const generation = useRef(0);
   const pendingRoot = useRef<string | null>(null);
+  const autoTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const autoQueued = useRef(false);
+  const foreground = useRef(true);
+  const clearAutoRefresh = useCallback(() => {
+    clearTimeout(autoTimer.current);
+    autoTimer.current = undefined;
+    autoQueued.current = false;
+  }, []);
 
   const saveCatalog = useCallback((next: KnownRepository[], last: string) => {
     catalog.current = next;
@@ -65,17 +80,18 @@ export function useRepository() {
   }, []);
 
   const load = useCallback(
-    async (path: string) => {
+    async (path: string, background = false) => {
       if (!path) return;
+      clearAutoRefresh();
       const current = ++generation.current;
       pendingRoot.current = path;
       setRequestedRoot(path);
-      setLoading(true);
+      setLoading(!background);
       failed.current = null;
       setFailure(null);
       try {
         const next = await git.snapshot(path);
-        if (current !== generation.current) return;
+        if (current !== generation.current || (background && isBusy())) return;
         active.current = next;
         setRepository(next);
         setUnavailable((previous) => {
@@ -89,7 +105,7 @@ export function useRepository() {
           next.root,
         );
       } catch (reason) {
-        if (current !== generation.current) return;
+        if (current !== generation.current || (background && isBusy())) return;
         const issue = { root: path, message: String(reason) };
         failed.current = issue;
         setFailure(issue);
@@ -101,7 +117,7 @@ export function useRepository() {
         }
       }
     },
-    [saveCatalog],
+    [saveCatalog, clearAutoRefresh, isBusy],
   );
 
   useEffect(() => {
@@ -127,6 +143,7 @@ export function useRepository() {
   );
   const forget = useCallback(
     (root: string) => {
+      clearAutoRefresh();
       const next = catalog.current.filter((entry) => entry.root !== root);
       const removingActive = active.current?.root === root;
       const removingAttempt = failed.current?.root === root || pendingRoot.current === root;
@@ -153,21 +170,56 @@ export function useRepository() {
         }
       }
     },
-    [load, saveCatalog],
+    [load, saveCatalog, clearAutoRefresh],
   );
 
+  const queueAutoRefresh = useCallback(() => {
+    if (git.mode !== 'desktop' || !active.current) return;
+    clearTimeout(autoTimer.current);
+    autoQueued.current = true;
+    autoTimer.current = setTimeout(() => {
+      autoTimer.current = undefined;
+      if (!foreground.current || document.visibilityState === 'hidden') {
+        autoQueued.current = false;
+        return;
+      }
+      // Keep a queued activation through writes. Their normal completion refresh
+      // clears it; operations without a completion refresh flush it when idle.
+      if (isBusy()) return;
+      autoQueued.current = false;
+      if (active.current && !pendingRoot.current) void load(active.current.root, true);
+    }, ACTIVATION_REFRESH_DELAY);
+  }, [load, isBusy]);
+
   useEffect(() => {
+    if (git.mode !== 'desktop') return;
+    const stop = watchWindowFocus((focused) => {
+      foreground.current = focused;
+      if (focused) queueAutoRefresh();
+      else clearAutoRefresh();
+    });
     let wasHidden = document.visibilityState === 'hidden';
     const onVisibility = () => {
-      if (document.visibilityState === 'hidden') wasHidden = true;
-      else if (wasHidden) {
+      if (document.visibilityState === 'hidden') {
+        wasHidden = true;
+        clearAutoRefresh();
+      } else if (wasHidden) {
         wasHidden = false;
-        if (git.mode === 'desktop' && active.current && !pendingRoot.current) refresh();
+        foreground.current = true;
+        queueAutoRefresh();
       }
     };
     document.addEventListener('visibilitychange', onVisibility);
-    return () => document.removeEventListener('visibilitychange', onVisibility);
-  }, [refresh]);
+    return () => {
+      stop();
+      clearAutoRefresh();
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [queueAutoRefresh, clearAutoRefresh]);
+
+  useEffect(() => {
+    if (!busy && autoQueued.current) queueAutoRefresh();
+  }, [busy, queueAutoRefresh]);
 
   return {
     repository,

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { Commit, HistoryPage, RepositorySnapshot } from './domain/git';
 import App from './App';
 import { HistoryList } from './components/repository/HistoryList';
@@ -754,7 +754,7 @@ describe('sync controls and stable refresh', () => {
       ),
     );
   });
-  it('does not refresh or reload the diff on focus, blur or resize while moving the window', async () => {
+  it('coalesces window focus changes and keeps an unchanged diff, draft and selection', async () => {
     synced();
     await workspace();
     await screen.findByText('new');
@@ -770,6 +770,7 @@ describe('sync controls and stable refresh', () => {
       fireEvent.focus(window);
     }
     expect(gateway.snapshot).toHaveBeenCalledTimes(snapshots);
+    await waitFor(() => expect(gateway.snapshot).toHaveBeenCalledTimes(snapshots + 1));
     expect(gateway.diff).toHaveBeenCalledTimes(diffs);
     expect(
       (screen.getByRole('textbox', { name: 'Commit summary' }) as HTMLInputElement).value,
@@ -1466,4 +1467,223 @@ describe('history columns', () => {
     expect(screen.queryByRole('separator', { name: 'Resize commit files' })).toBeNull();
     expect(screen.getByRole('separator', { name: 'Resize changes list' })).toBeTruthy();
   });
+});
+
+describe('automatic activation refresh', () => {
+  it('shows external changes after focus while preserving drafts and existing selection', async () => {
+    const app = await workspace();
+    await screen.findByText('new');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Commit summary' }), {
+      target: { value: 'Keep my draft' },
+    });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Include leave-staged.ts in commit' }));
+    gateway.snapshot.mockResolvedValue({
+      ...initial,
+      stateToken: 'external-edit',
+      files: [...initial.files, { path: 'external.txt', status: 'untracked', staged: false }],
+    });
+    gateway.diff.mockResolvedValue('@@ -1 +1 @@\n-old\n+external edit\n');
+    const count = gateway.snapshot.mock.calls.length;
+    vi.useFakeTimers();
+    try {
+      fireEvent.focus(window);
+      fireEvent.focus(window);
+      await act(() => vi.advanceTimersByTimeAsync(350));
+      expect(gateway.snapshot).toHaveBeenCalledTimes(count + 1);
+      expect(screen.getByText('3 changed files')).toBeTruthy();
+      expect(screen.getByText('external edit')).toBeTruthy();
+      expect(
+        (screen.getByRole('textbox', { name: 'Commit summary' }) as HTMLInputElement).value,
+      ).toBe('Keep my draft');
+      expect(
+        (
+          screen.getByRole('checkbox', {
+            name: 'Include leave-staged.ts in commit',
+          }) as HTMLInputElement
+        ).checked,
+      ).toBe(false);
+      expect(screen.queryByText('Refreshing repository…')).toBeNull();
+    } finally {
+      app.unmount();
+      vi.useRealTimers();
+    }
+  });
+
+  it('cancels queued refreshes on blur, manual refresh and unmount', async () => {
+    const app = await workspace();
+    const count = gateway.snapshot.mock.calls.length;
+    vi.useFakeTimers();
+    try {
+      fireEvent.focus(window);
+      fireEvent.blur(window);
+      await act(() => vi.advanceTimersByTimeAsync(350));
+      expect(gateway.snapshot).toHaveBeenCalledTimes(count);
+      fireEvent.focus(window);
+      fireEvent.click(screen.getByRole('button', { name: 'Refresh repository (Ctrl R)' }));
+      await act(() => vi.advanceTimersByTimeAsync(350));
+      expect(gateway.snapshot).toHaveBeenCalledTimes(count + 1);
+      fireEvent.focus(window);
+      app.unmount();
+      await act(() => vi.advanceTimersByTimeAsync(350));
+      expect(gateway.snapshot).toHaveBeenCalledTimes(count + 1);
+    } finally {
+      app.unmount();
+      vi.useRealTimers();
+    }
+  });
+
+  it('waits for writes and merges activation with the task completion refresh', async () => {
+    let finish!: (result: unknown) => void;
+    gateway.commit.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const app = await workspace();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Commit summary' }), {
+      target: { value: 'Pending write' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Commit 2 files' }));
+    const count = gateway.snapshot.mock.calls.length;
+    vi.useFakeTimers();
+    try {
+      fireEvent.blur(window);
+      fireEvent.focus(window);
+      await act(() => vi.advanceTimersByTimeAsync(350));
+      expect(gateway.snapshot).toHaveBeenCalledTimes(count);
+      await act(async () => {
+        finish({
+          id: initial.head,
+          summary: 'Pending write',
+          confirmed: false,
+          warning: 'Review this result',
+        });
+      });
+      expect(gateway.snapshot).toHaveBeenCalledTimes(count + 1);
+      await act(() => vi.advanceTimersByTimeAsync(350));
+      expect(gateway.snapshot).toHaveBeenCalledTimes(count + 1);
+      expect(screen.getByText('Review this result')).toBeTruthy();
+    } finally {
+      app.unmount();
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not interrupt a repository switch with an activation read of the old project', async () => {
+    const other = {
+      ...initial,
+      root: '/tmp/focus-other',
+      name: 'Other Project',
+      authorName: 'Other Author',
+    };
+    localStorage.setItem(
+      'spinel.repositories',
+      JSON.stringify({
+        version: 1,
+        repositories: [initial, other].map(({ root, name }) => ({ root, name })),
+      }),
+    );
+    let finish!: (result: RepositorySnapshot) => void;
+    gateway.snapshot.mockImplementation(async (root: string) =>
+      root === other.root
+        ? new Promise<RepositorySnapshot>((resolve) => {
+            finish = resolve;
+          })
+        : structuredClone(initial),
+    );
+    const app = await workspace();
+    fireEvent.click(document.querySelector('.repository-picker summary')!);
+    fireEvent.click(
+      screen.getByRole('button', { name: `Switch to repository ${other.name} (${other.root})` }),
+    );
+    vi.useFakeTimers();
+    try {
+      fireEvent.focus(window);
+      await act(() => vi.advanceTimersByTimeAsync(350));
+      expect(gateway.snapshot).toHaveBeenCalledTimes(2);
+      await act(async () => finish(other));
+      expect(screen.getByRole('button', { name: 'Commit author: Other Author' })).toBeTruthy();
+      await act(() => vi.advanceTimersByTimeAsync(350));
+      expect(gateway.snapshot).toHaveBeenCalledTimes(2);
+    } finally {
+      app.unmount();
+      vi.useRealTimers();
+    }
+  });
+
+  it('discards an activation read that finishes during a newly started write', async () => {
+    const app = await workspace();
+    let snapshot!: (value: RepositorySnapshot) => void;
+    gateway.snapshot.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          snapshot = resolve;
+        }),
+    );
+    let finish!: (value: unknown) => void;
+    gateway.commit.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    fireEvent.change(screen.getByRole('textbox', { name: 'Commit summary' }), {
+      target: { value: 'Start after read' },
+    });
+    vi.useFakeTimers();
+    try {
+      fireEvent.focus(window);
+      await act(() => vi.advanceTimersByTimeAsync(350));
+      expect(
+        (screen.getByRole('button', { name: 'Commit 2 files' }) as HTMLButtonElement).disabled,
+      ).toBe(false);
+      fireEvent.click(screen.getByRole('button', { name: 'Commit 2 files' }));
+      await act(async () => snapshot({ ...initial, authorName: 'Intermediate write state' }));
+      expect(
+        screen.queryByRole('button', { name: 'Commit author: Intermediate write state' }),
+      ).toBeNull();
+      await act(async () =>
+        finish({ id: initial.head, summary: 'Start after read', confirmed: false, warning: null }),
+      );
+      expect(screen.getByRole('button', { name: 'Commit author: Test Author' })).toBeTruthy();
+      expect(gateway.snapshot).toHaveBeenCalledTimes(3);
+    } finally {
+      app.unmount();
+      vi.useRealTimers();
+    }
+  });
+});
+
+it('flushes a queued activation after a failed author save that has no completion refresh', async () => {
+  const app = await workspace();
+  let fail!: (reason: string) => void;
+  gateway.configureIdentity.mockImplementation(
+    () =>
+      new Promise((_, reject) => {
+        fail = reject;
+      }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Preferences' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), {
+    target: { value: 'Author draft' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Save author' }));
+  const count = gateway.snapshot.mock.calls.length;
+  vi.useFakeTimers();
+  try {
+    fireEvent.focus(window);
+    await act(() => vi.advanceTimersByTimeAsync(350));
+    expect(gateway.snapshot).toHaveBeenCalledTimes(count);
+    await act(async () => fail('Config could not be saved'));
+    await act(() => vi.advanceTimersByTimeAsync(350));
+    expect(gateway.snapshot).toHaveBeenCalledTimes(count + 1);
+    expect((screen.getByRole('textbox', { name: 'Name' }) as HTMLInputElement).value).toBe(
+      'Author draft',
+    );
+    expect(screen.getAllByText(/Config could not be saved/).length).toBeGreaterThan(0);
+  } finally {
+    app.unmount();
+    vi.useRealTimers();
+  }
 });

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { git } from '../services/git';
 
 export type OperationKind = 'commit' | 'fetch' | 'push' | 'pull' | 'branch' | 'identity';
@@ -38,10 +38,11 @@ export function useGitOperation() {
       setError(String(reason));
     }
   }
+  const isBusy = useCallback(() => active.current !== null, []);
   return {
     busy: !!task,
     kind: task?.kind,
-    isBusy: () => active.current !== null,
+    isBusy,
     label: task?.label ?? '',
     error,
     cancelling,

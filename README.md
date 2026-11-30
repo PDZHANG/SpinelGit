@@ -76,7 +76,7 @@ To install the native build for your user and add an application-menu entry, run
 3. Enter a summary, optionally add a description, and commit. If needed, set the repository author in **Preferences**.
 4. Use **Fetch** to check the remote. When incoming commits are known, the same button becomes **Pull**. After handling incoming updates, use **Push** to send outgoing commits; a new branch uses **Publish branch**.
 
-Use **Current branch** to create or switch branches, **History** to review recent commits, and **Ctrl R** to refresh changes made by another tool. Drag the dividers to resize the panes; widths are remembered separately for Changes and History. Double-click a divider to reset widths.
+Use **Current branch** to create or switch branches, **History** to review recent commits, and return to the app to automatically refresh local changes made by another tool. **Ctrl R** remains available for a manual refresh. Drag the dividers to resize the panes; widths are remembered separately for Changes and History. Double-click a divider to reset widths.
 
 Open each project once with **Open repository**. After that, use **Current repository** to search by name or path and switch directly. The list and last project survive restarts; removing an entry only removes it from the list. Switching projects keeps commit drafts separate and restores each project's file selection, filter, and diff scope during the session.
 

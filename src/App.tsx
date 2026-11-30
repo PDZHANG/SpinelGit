@@ -56,6 +56,7 @@ const readStorage = (key: string, fallback: string) => {
 };
 
 export default function App() {
+  const operation = useGitOperation();
   const {
     repository,
     repositories,
@@ -69,7 +70,7 @@ export default function App() {
     forget,
     refresh,
     retry,
-  } = useRepository();
+  } = useRepository({ busy: operation.busy, isBusy: operation.isBusy });
   const {
     tab,
     setTab,
@@ -86,7 +87,6 @@ export default function App() {
   } = useRepositoryView(repository?.root, repository?.files);
   const draft = useCommitDraft(repository?.root);
   const { summary, description, setSummary, setDescription } = draft;
-  const operation = useGitOperation();
   const [warning, setWarning] = useState('');
   const [pullFeedback, setPullFeedback] = useState<PullOutcome | null>(null);
   useEffect(() => {

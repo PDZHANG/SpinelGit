@@ -76,7 +76,7 @@ pnpm package:linux
 3. 填写提交标题，可选填写描述，然后提交；如缺少作者信息，在 **Preferences** 中配置当前仓库身份。
 4. 点击 **Fetch** 检查远程；发现待拉取提交后，同一个按钮会变成 **Pull**。处理完远程更新后，可用 **Push** 推送本地提交，新分支使用 **Publish branch**。
 
-点击 **Current branch** 创建或切换分支，在 **History** 中查看最近提交。其他工具修改仓库后，可用 **Ctrl R** 刷新。拖动分隔线调整宽度，Changes 和 History 分别记住布局；双击分隔线恢复默认宽度。
+点击 **Current branch** 创建或切换分支，在 **History** 中查看最近提交。其他工具修改仓库后，切回 SpinelGit 会自动刷新本地状态，也可用 **Ctrl R** 手动刷新。拖动分隔线调整宽度，Changes 和 History 分别记住布局；双击分隔线恢复默认宽度。
 
 每个项目通过 **Open repository** 添加一次后，即可在 **Current repository** 中按名称或路径搜索并直接切换。仓库列表与上次打开的项目在重启后保留；移除条目只会移除列表记录。切换时提交草稿相互独立，当前会话内也会恢复各项目的文件选择、筛选和 Diff 范围。
 
