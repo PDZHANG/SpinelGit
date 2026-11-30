@@ -31,22 +31,25 @@ Changes 的右侧直接进入 Diff，移除装饰标题、口号和重复的 Rev
 
 左下提交区保留标题、描述、提交按钮和必要阻止原因，去掉装饰标题、头像字母、重复的分支与提交策略文字。底栏左侧只显示当前仓库的 Git 提交用户名，点击打开作者设置；未配置时显示一个 Set commit author 入口。提交语义与目标分支保留在提交按钮提示中。
 
-History 提交列表为独立滚动区域，58px 固定行高、标题与作者单行省略并提供完整提示，只渲染可见行及少量缓冲行；角标表示已加载数量，有下一页时显示 +。滚动到底续载，同时提供加载／重试按钮；失败不清空已加载列表。方向键、Home / End 在列表内选择已加载提交；提交文件区保持可用高度。
+History 提交列表为独立滚动区域，58px 固定行高、标题与作者单行省略并提供完整提示，只渲染可见行及少量缓冲行；角标表示已加载数量，有下一页时显示 +。滚动到底续载，同时提供加载／重试按钮；失败不清空已加载列表。方向键、Home / End 在列表内选择已加载提交。History 使用提交列表、文件列表和 Diff 三栏，三者独立滚动；提交列表占满左栏余下高度，文件搜索固定在中栏顶部，长列表不会被外层裁切。
+
+Changes 使用双栏，History 使用三栏。分隔线具有 6px 拖动区域，调整相邻面板宽度；默认 History 的提交／文件栏为 280 / 250px。支持方向键 10px、Shift 加速至 50px、Home / End 调整至相邻面板边界，以及双击恢复该视图默认宽度。面板有最小可用宽度，缩小时自动适配，不覆盖大窗口偏好；Changes / History 的宽度分别持久保存。
 
 ## 分层组件
 
 基础库位于 `src/components/ui`，通过统一 barrel 导出，暂不拆成独立 npm 包。达到第二个使用场景再提取组件，避免为一个按钮建立过度通用的配置体系。
 
-| 组件       | 职责与约定                                                               |
-| ---------- | ------------------------------------------------------------------------ |
-| Button     | primary / secondary / ghost；支持原生 button 属性、禁用态与 loading 动画 |
-| IconButton | 必须提供 label，同时设置 aria-label 与 title                             |
-| Badge      | neutral / accent / success 语义提示                                      |
-| Tabs       | 泛型 value；ARIA tablist、tab、tabpanel 关联；方向键与 Home/End          |
-| Popover    | 原生 details/summary；点击外部和 Escape 关闭，保持自然 Tab 顺序          |
-| Dialog     | 原生 dialog；焦点约束、Escape、遮罩关闭、恢复触发位置                    |
-| EmptyState | 图标、标题、说明与可选操作                                               |
-| 表单控件   | 统一 Input / Checkbox / SearchField 样式与标注规范                       |
+| 组件            | 职责与约定                                                                              |
+| --------------- | --------------------------------------------------------------------------------------- |
+| Button          | primary / secondary / ghost；支持原生 button 属性、禁用态与 loading 动画                |
+| IconButton      | 必须提供 label，同时设置 aria-label 与 title                                            |
+| Badge           | neutral / accent / success 语义提示                                                     |
+| Tabs            | 泛型 value；ARIA tablist、tab、tabpanel 关联；方向键与 Home/End                         |
+| Popover         | 原生 details/summary；点击外部和 Escape 关闭，保持自然 Tab 顺序                         |
+| Dialog          | 原生 dialog；焦点约束、Escape、遮罩关闭、恢复触发位置                                   |
+| ResizablePanels | 通用横向分栏、Pointer Capture 拖动、键盘分隔线、最小宽度与偏好恢复；不依赖 Git 或 Tauri |
+| EmptyState      | 图标、标题、说明与可选操作                                                              |
+| 表单控件        | 统一 Input / Checkbox / SearchField 样式与标注规范                                      |
 
 业务组件位于 `components/repository`：FileList / FileStatusBadge、CommitComposer、DiffViewer 等。业务组件接收数据与回调，不直接调用 invoke。
 

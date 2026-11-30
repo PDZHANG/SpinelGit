@@ -1418,3 +1418,52 @@ describe('compact operation feedback', () => {
     },
   );
 });
+
+describe('history columns', () => {
+  it('places commit files in their own pane and resizes without refetching or disturbing Changes', async () => {
+    const commit: Commit = {
+      id: 'd'.repeat(40),
+      summary: 'A large commit',
+      author: 'History Author',
+      timestamp: 1700000000,
+    };
+    const files = Array.from({ length: 120 }, (_, index) => ({
+      path: `src/history/file-${index}.ts`,
+      status: 'modified' as const,
+      staged: false,
+    }));
+    gateway.history.mockResolvedValue({ commits: [commit], nextOffset: null });
+    gateway.commitFiles.mockResolvedValue(files);
+    await workspace();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Commit summary' }), {
+      target: { value: 'Preserve Changes draft' },
+    });
+    fireEvent.click(screen.getByRole('tab', { name: 'History' }));
+    await screen.findByRole('button', { name: /file-119.ts/ });
+    const pane = screen.getByRole('region', { name: 'Files in selected commit' });
+    expect(pane.contains(screen.getByRole('region', { name: 'Commit files' }))).toBe(true);
+    expect(pane.contains(screen.getByRole('listbox', { name: 'Commit history' }))).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: /file-119.ts/ }));
+    await waitFor(() =>
+      expect(gateway.diff).toHaveBeenCalledWith(initial.root, files[119].path, commit.id, 'all'),
+    );
+    const snapshots = gateway.snapshot.mock.calls.length;
+    const histories = gateway.history.mock.calls.length;
+    const fileRequests = gateway.commitFiles.mock.calls.length;
+    const diffs = gateway.diff.mock.calls.length;
+    const resizer = screen.getByRole('separator', { name: 'Resize commit files' });
+    const previous = Number(resizer.getAttribute('aria-valuenow'));
+    fireEvent.keyDown(resizer, { key: 'ArrowLeft' });
+    expect(Number(resizer.getAttribute('aria-valuenow'))).toBe(previous - 10);
+    expect(gateway.snapshot).toHaveBeenCalledTimes(snapshots);
+    expect(gateway.history).toHaveBeenCalledTimes(histories);
+    expect(gateway.commitFiles).toHaveBeenCalledTimes(fileRequests);
+    expect(gateway.diff).toHaveBeenCalledTimes(diffs);
+    fireEvent.click(screen.getByRole('tab', { name: /Changes\s*2/ }));
+    expect(
+      (screen.getByRole('textbox', { name: 'Commit summary' }) as HTMLInputElement).value,
+    ).toBe('Preserve Changes draft');
+    expect(screen.queryByRole('separator', { name: 'Resize commit files' })).toBeNull();
+    expect(screen.getByRole('separator', { name: 'Resize changes list' })).toBeTruthy();
+  });
+});

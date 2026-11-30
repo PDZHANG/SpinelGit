@@ -82,6 +82,8 @@ History 按三步加载：分页提交元数据 → 选中提交的文件列表 
 
 提交列表使用 58px 固定行高和少量 overscan，只渲染可见行；到达底部自动续载，也保留显式加载按钮及方向键 / Home / End 导航。已读取元数据占用与已浏览条数相关，DOM 数量与视口相关。`--skip` 深页仍需遍历之前的提交，并非持久 rev-walk 游标或恒定时间查询；百万级历史及长期浏览缓存上限仍需专项验证，不能将输出有上限描述成遍历成本有上限。
 
+`ResizablePanels` 位于基础 UI 库，只处理横向尺寸、Pointer Capture 与键盘分隔线，不访问 Git / Tauri。Changes 双栏、History 提交／文件／Diff 三栏，各自固定搜索栏与独立滚动容器。`spinel.layout.changes` / `spinel.layout.history` 存储版本 1 的宽度偏好，拖动结束或键盘调整后写入；ResizeObserver 仅测量容器并压缩至最小可用宽度，不刷新仓库、不重读 Diff，也不覆盖大窗口偏好。宽度配置无效或存储不可用时仍可使用。
+
 ## 原生窗口与权限
 
 首版保留 Linux 原生窗口装饰，交给窗口管理器处理拖动、缩放和系统按钮。默认尺寸 1280×840，最小 900×640。Tauri capability 仅启用 core 与目录选择所需 dialog open；不开放通用 shell 或文件系统插件。

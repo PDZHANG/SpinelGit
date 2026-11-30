@@ -8,6 +8,7 @@ import {
   EmptyState,
   IconButton,
   Input,
+  ResizablePanels,
   Tabs,
 } from './components/ui';
 import { AppHeader, StatusBar } from './components/layout/AppShell';
@@ -34,6 +35,18 @@ import './styles/tokens.css';
 import './styles/app.css';
 
 type Tab = 'changes' | 'history';
+const layouts = {
+  changes: {
+    defaultWidths: [304],
+    minWidths: [220, 320],
+    separatorLabels: ['Resize changes list'],
+  },
+  history: {
+    defaultWidths: [280, 250],
+    minWidths: [200, 180, 300],
+    separatorLabels: ['Resize commit list', 'Resize commit files'],
+  },
+};
 const readStorage = (key: string, fallback: string) => {
   try {
     return localStorage.getItem(key) ?? fallback;
@@ -442,90 +455,48 @@ export default function App() {
       )}
 
       {repository ? (
-        <main className="workspace" inert={loading && requestedRoot !== repository.root}>
-          <aside className="changes-panel">
-            <Tabs<Tab>
-              items={[
-                { value: 'changes', label: 'Changes', count: repository.files.length },
-                { value: 'history', label: 'History' },
-              ]}
-              value={tab}
-              onChange={changeTab}
-              label="Repository views"
-            />
-            <div
-              className={`sidebar-content ${tab === 'history' ? 'history-content' : ''}`}
-              role="tabpanel"
-              id={`panel-${tab}`}
-              aria-labelledby={`tab-${tab}`}
-            >
-              {tab === 'changes' ? (
-                <>
-                  <div className="file-list-heading">
-                    <label>
-                      <Checkbox
-                        aria-label="Select all changed files"
-                        disabled={operation.busy}
-                        checked={files.length > 0 && checked.size === files.length}
-                        indeterminate={checked.size > 0 && checked.size < files.length}
-                        onChange={() =>
-                          setChecked(
-                            checked.size === files.length
-                              ? new Set()
-                              : new Set(files.map((file) => file.path)),
-                          )
-                        }
-                      />
-                      <span>{files.length} changed files</span>
-                    </label>
-                    <span className="selected-count">{checked.size} selected</span>
-                  </div>
-                  <FileList
-                    files={files}
-                    selected={selected?.path}
-                    onSelect={setSelectedFile}
-                    checked={checked}
-                    onToggle={toggle}
-                    filter={filter}
-                    onFilter={setFilter}
-                    disabled={operation.busy}
-                  />
-                </>
-              ) : (
-                <>
-                  <div className="history-heading">
-                    <History size={14} />
-                    <span>Recent commits</span>
-                    <span title="Loaded commits">
-                      <Badge>
-                        {history.commits.length}
-                        {history.hasMore ? '+' : ''}
-                      </Badge>
-                    </span>
-                  </div>
-                  <HistoryList
-                    key={`${repository.root}:${repository.head}`}
-                    commits={history.commits}
-                    selected={selectedCommit}
-                    onSelect={(id) => {
-                      setSelectedCommit(id);
-                      setSelectedFile(undefined);
-                    }}
-                    loading={history.loading}
-                    error={history.error}
-                    hasMore={history.hasMore}
-                    onLoadMore={() => {
-                      void history.loadMore();
-                    }}
-                  />
-                  <div className="history-file-label">FILES IN THIS COMMIT</div>
-                  {historic.error ? (
-                    <p className="inline-error" role="alert">
-                      {historic.error}
-                    </p>
-                  ) : historic.loading ? (
-                    <p className="list-empty">Loading commit…</p>
-                  ) : (
+        <main
+          className={`workspace workspace--${tab}`}
+          inert={loading && requestedRoot !== repository.root}
+        >
+          <ResizablePanels key={tab} {...layouts[tab]} storageKey={`spinel.layout.${tab}`}>
+            <aside className="changes-panel">
+              <Tabs<Tab>
+                items={[
+                  { value: 'changes', label: 'Changes', count: repository.files.length },
+                  { value: 'history', label: 'History' },
+                ]}
+                value={tab}
+                onChange={changeTab}
+                label="Repository views"
+              />
+              <div
+                className={`sidebar-content ${tab === 'history' ? 'history-content' : ''}`}
+                role="tabpanel"
+                id={`panel-${tab}`}
+                aria-labelledby={`tab-${tab}`}
+              >
+                {tab === 'changes' ? (
+                  <>
+                    <div className="file-list-heading">
+                      <label>
+                        <Checkbox
+                          aria-label="Select all changed files"
+                          disabled={operation.busy}
+                          checked={files.length > 0 && checked.size === files.length}
+                          indeterminate={checked.size > 0 && checked.size < files.length}
+                          onChange={() =>
+                            setChecked(
+                              checked.size === files.length
+                                ? new Set()
+                                : new Set(files.map((file) => file.path)),
+                            )
+                          }
+                        />
+                        <span>{files.length} changed files</span>
+                      </label>
+                      <span className="selected-count">{checked.size} selected</span>
+                    </div>
                     <FileList
                       files={files}
                       selected={selected?.path}
@@ -534,59 +505,113 @@ export default function App() {
                       onToggle={toggle}
                       filter={filter}
                       onFilter={setFilter}
-                      readOnly
+                      disabled={operation.busy}
                     />
-                  )}
-                </>
-              )}
-            </div>
-            {tab === 'changes' ? (
-              <CommitComposer
-                branch={repository.branch}
-                count={checked.size}
-                summary={summary}
-                description={description}
-                onSummary={setSummary}
-                onDescription={setDescription}
-                onSubmit={() => {
-                  void submitCommit();
-                }}
-                demo={git.mode === 'demo'}
-                busy={operation.busy}
-                submitting={operation.kind === 'commit'}
-                cancelling={operation.cancelling}
-                blockedReason={blockedReason}
-                blockedMessage={blockedReason === identityReason ? '' : blockedReason}
-              />
-            ) : null}
-          </aside>
-          <div className="content-panel">
-            {tab === 'history' && commit && (
-              <div className="content-heading">
-                <div>
-                  <h1>{commit.summary}</h1>
-                  <p>
-                    {commit.author} ·{' '}
-                    {new Date(commit.timestamp * 1000).toLocaleDateString('en-US', {
-                      month: 'short',
-                      day: 'numeric',
-                      year: 'numeric',
-                    })}{' '}
-                    · {commit.id.slice(0, 7)}
-                  </p>
-                </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="history-heading">
+                      <History size={14} />
+                      <span>Recent commits</span>
+                      <span title="Loaded commits">
+                        <Badge>
+                          {history.commits.length}
+                          {history.hasMore ? '+' : ''}
+                        </Badge>
+                      </span>
+                    </div>
+                    <HistoryList
+                      key={`${repository.root}:${repository.head}`}
+                      commits={history.commits}
+                      selected={selectedCommit}
+                      onSelect={(id) => {
+                        setSelectedCommit(id);
+                        setSelectedFile(undefined);
+                      }}
+                      loading={history.loading}
+                      error={history.error}
+                      hasMore={history.hasMore}
+                      onLoadMore={() => {
+                        void history.loadMore();
+                      }}
+                    />
+                  </>
+                )}
               </div>
+              {tab === 'changes' ? (
+                <CommitComposer
+                  branch={repository.branch}
+                  count={checked.size}
+                  summary={summary}
+                  description={description}
+                  onSummary={setSummary}
+                  onDescription={setDescription}
+                  onSubmit={() => {
+                    void submitCommit();
+                  }}
+                  demo={git.mode === 'demo'}
+                  busy={operation.busy}
+                  submitting={operation.kind === 'commit'}
+                  cancelling={operation.cancelling}
+                  blockedReason={blockedReason}
+                  blockedMessage={blockedReason === identityReason ? '' : blockedReason}
+                />
+              ) : null}
+            </aside>
+            {tab === 'history' && (
+              <section className="commit-files-panel" aria-label="Files in selected commit">
+                <div className="history-file-label">
+                  Changed files <Badge>{files.length}</Badge>
+                </div>
+                {historic.error ? (
+                  <p className="inline-error" role="alert">
+                    {historic.error}
+                  </p>
+                ) : historic.loading ? (
+                  <p className="list-empty">Loading commit…</p>
+                ) : (
+                  <FileList
+                    files={files}
+                    selected={selected?.path}
+                    onSelect={setSelectedFile}
+                    checked={checked}
+                    onToggle={toggle}
+                    filter={filter}
+                    onFilter={setFilter}
+                    label="Commit files"
+                    readOnly
+                  />
+                )}
+              </section>
             )}
-            <DiffViewer
-              file={selected}
-              patch={diff.patch}
-              loading={diff.loading}
-              error={diff.error}
-              onNotice={notify}
-              scope={scope}
-              onScopeChange={tab === 'changes' ? setScope : undefined}
-            />
-          </div>
+            <div className="content-panel">
+              {tab === 'history' && commit && (
+                <div className="content-heading">
+                  <div>
+                    <h1 title={commit.summary}>{commit.summary}</h1>
+                    <p>
+                      {commit.author} ·{' '}
+                      {new Date(commit.timestamp * 1000).toLocaleDateString('en-US', {
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric',
+                      })}{' '}
+                      · {commit.id.slice(0, 7)}
+                    </p>
+                  </div>
+                </div>
+              )}
+              <DiffViewer
+                file={selected}
+                patch={diff.patch}
+                loading={diff.loading}
+                error={diff.error}
+                onNotice={notify}
+                scope={scope}
+                onScopeChange={tab === 'changes' ? setScope : undefined}
+              />
+            </div>
+          </ResizablePanels>
         </main>
       ) : (
         <main className="welcome">

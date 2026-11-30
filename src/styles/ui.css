@@ -389,3 +389,48 @@ kbd {
     animation: none;
   }
 }
+
+.resizable-panels {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.resizable-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.panel-resizer {
+  position: relative;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+  background: linear-gradient(
+    to right,
+    transparent 2px,
+    var(--border) 2px,
+    var(--border) 3px,
+    transparent 3px
+  );
+}
+.panel-resizer:hover,
+.panel-resizer:focus-visible,
+.resizable-panels[data-resizing] .panel-resizer {
+  background: var(--accent-soft);
+}
+.panel-resizer:focus-visible::after,
+.panel-resizer:hover::after {
+  content: '';
+  position: absolute;
+  inset: 0 2px;
+  background: var(--accent);
+}
+.resizable-panels[data-resizing],
+.resizable-panels[data-resizing] * {
+  cursor: col-resize !important;
+  user-select: none;
+}

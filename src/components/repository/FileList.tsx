@@ -41,6 +41,7 @@ export function FileList({
   onFilter,
   readOnly = false,
   disabled = false,
+  label = 'Changed files',
 }: {
   files: ChangedFile[];
   selected?: string;
@@ -51,6 +52,7 @@ export function FileList({
   onFilter: (value: string) => void;
   readOnly?: boolean;
   disabled?: boolean;
+  label?: string;
 }) {
   const visible = files.filter((file) => file.path.toLowerCase().includes(filter.toLowerCase()));
   return (
@@ -62,7 +64,7 @@ export function FileList({
         onValueChange={onFilter}
         shortcut="/"
       />
-      <div className="file-list" aria-label="Changed files">
+      <div className="file-list" role="region" aria-label={label} tabIndex={0}>
         {visible.map((file) => {
           const segments = file.path.split('/');
           const name = segments.pop();

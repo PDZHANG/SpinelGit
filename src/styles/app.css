@@ -187,14 +187,17 @@ summary > svg:last-child {
 .workspace {
   flex: 1;
   min-height: 0;
-  display: grid;
-  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  display: flex;
+  min-width: 0;
+  overflow: hidden;
 }
 .changes-panel {
   display: flex;
   min-height: 0;
   flex-direction: column;
-  border-right: 1px solid var(--border);
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
   background: var(--surface);
 }
 .sidebar-content {
@@ -202,7 +205,7 @@ summary > svg:last-child {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  overflow: auto;
+  overflow: hidden;
 }
 .file-list-heading {
   min-height: 36px;
@@ -225,6 +228,10 @@ summary > svg:last-child {
   font-size: var(--font-size-xs);
 }
 .file-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
   padding: 0 6px 6px;
 }
 .file-row {
@@ -355,6 +362,7 @@ summary > svg:last-child {
   text-align: left;
 }
 .content-panel {
+  flex: 1;
   min-width: 0;
   min-height: 0;
   display: flex;
@@ -369,7 +377,13 @@ summary > svg:last-child {
   flex-shrink: 0;
   gap: 8px;
 }
+.content-heading > div {
+  min-width: 0;
+}
 .content-heading h1 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 18px;
   font-weight: 550;
   letter-spacing: -0.45px;
@@ -703,8 +717,8 @@ summary > svg:last-child {
 }
 .commit-list {
   padding: 0 6px;
-  flex-shrink: 0;
-  height: clamp(174px, 35vh, 348px);
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
 }
@@ -767,12 +781,29 @@ summary > svg:last-child {
   color: var(--accent);
   padding-top: 1px;
 }
+.commit-files-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--surface);
+}
+.commit-files-panel > .search-field {
+  flex-shrink: 0;
+}
 .history-file-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+  flex-shrink: 0;
   font-size: var(--font-size-xs);
   letter-spacing: 0.6px;
   color: var(--text-muted);
-  padding: 10px 14px;
-  border-top: 1px solid var(--border);
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
 }
 .history-tip {
   min-height: 56px;
